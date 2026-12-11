@@ -33,11 +33,11 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: kjanat/gpg-signing-service@cbcb8600547bd6799cdca0b339e8dad044481435
+    - uses: kjanat/gpg-signing-service@v2.0.0
       with: { version: "${{ inputs.signing-service-version }}" }
 
     - id: oidc
-      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+      uses: actions/github-script@v9
       env: { OIDC_AUDIENCE: "${{ inputs.oidc-audience }}" }
       with:
         script: |
@@ -71,9 +71,8 @@ runs:
         GPG_SIGN_TOKEN: ${{ steps.oidc.outputs.token }}
         GPG_SIGN_URL: ${{ inputs.signing-service-url }}
       run: |
-        url="${GPG_SIGN_URL}"
         code=$(curl -sS -m 20 -o body.txt -w '%{http_code}' \
-          -X POST "${url}/sign?keyId=${GPG_SIGN_KEY_ID}" \
+          -X POST "${GPG_SIGN_URL}/sign?keyId=${GPG_SIGN_KEY_ID}" \
           -H "Authorization: Bearer ${GPG_SIGN_TOKEN}" \
           -H 'Content-Type: text/plain' \
           --data-binary 'diagnostic') || true
