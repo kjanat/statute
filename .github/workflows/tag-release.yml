@@ -25,7 +25,7 @@ jobs:
         with:
           execution-id: ${{ inputs.beepboop_execution_id }}
           stream: main
-          operation: promote
+          operation: release
       - uses: actions/checkout@v7
         with:
           ref: ${{ fromJSON(steps.beepboop.outputs.context).sourceSha }}
