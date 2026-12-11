@@ -117,10 +117,12 @@ function Sync-GoImage {
 			$saved = Get-Content -Raw -LiteralPath $Checkpoint | ConvertFrom-Json -NoEnumerate
 			if ($saved -isnot [array]) { throw 'Invalid backfill checkpoint.' }
 			$Tags = @($saved)
-		} else {
+		}
+		else {
 			$Tags = @(Get-GoImageTags $Source | Sort-Object -CaseSensitive -Unique)
 		}
-	} elseif ($Nightly) {
+	}
+	elseif ($Nightly) {
 		$Tags = @(Select-NightlyGoImageTags $Tags (Get-GoImageTags $Source))
 	}
 	foreach ($tag in $Tags) {

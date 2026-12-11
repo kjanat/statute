@@ -21,20 +21,24 @@ function docker {
 	if ($args -contains 'list-tags') {
 		$script:listings++
 		'{"Tags":["c","b","a"]}'
-	} elseif ($args -contains 'copy') {
+	}
+	elseif ($args -contains 'copy') {
 		$tag = ($args[-1] -split ':')[-1]
 		$script:copies += $tag
 		$script:digests[$tag] = $script:sourceDigest
-	} elseif ($args[0] -eq 'run' -and $args -contains '--entrypoint') {
+	}
+	elseif ($args[0] -eq 'run' -and $args -contains '--entrypoint') {
 		$tag = ($args[-1] -split ':')[-1]
 		if ($args[-1] -like 'docker://ghcr.io/*') {
 			if ($tag -eq 'denied') { $global:LASTEXITCODE = 1; 'unauthorized' }
 			elseif ($script:digests.ContainsKey($tag)) { $script:digests[$tag] }
 			else { $global:LASTEXITCODE = 1; 'manifest unknown' }
-		} elseif ($tag -eq 'b' -and $script:failB) {
+		}
+		elseif ($tag -eq 'b' -and $script:failB) {
 			$global:LASTEXITCODE = 1
 			'manifest unknown'
-		} else { $script:sourceDigest }
+		}
+		else { $script:sourceDigest }
 	}
 }
 
