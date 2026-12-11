@@ -2,7 +2,7 @@ module statute.kjanat.dev/traefikoracle
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/traefik/traefik/v3 v3.7.19
