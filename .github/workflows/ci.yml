@@ -104,7 +104,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - run: npx -y --allow-remote=all https://pkg.pr.new/@kjanat/actionlint@master check -v -o github -o pretty --hyperlinks=never
+      - run: npx --force -y --allow-remote=all https://pkg.pr.new/@kjanat/actionlint@master check -v -o github -o pretty --hyperlinks=never
   typecheck:
     name: typecheck scripts
     runs-on: ubuntu-latest
