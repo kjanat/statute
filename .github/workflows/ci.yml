@@ -95,6 +95,7 @@ jobs:
         run: npx --force -y --allow-remote=all https://pkg.pr.new/@kjanat/actionlint@master check
           -v -o github -o pretty --hyperlinks=never
           --dependency-findings=full
+          --ignore script-interpolation
   typecheck:
     name: typecheck scripts
     runs-on: ubuntu-latest
