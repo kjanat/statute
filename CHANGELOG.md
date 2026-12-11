@@ -506,7 +506,7 @@ HTML rewriting remains a separate, opt-in research module. This release does not
 ### Fixed
 
 - `parseSize` no longer overflows `int64` on very large inputs.
-- Retry middleware: the large-body single-shot pass-through built its fallback `io.MultiReader` from `r.Body` _after_ closing it, so reads past the buffered prefix failed with `ErrBodyReadAfterClose`. The body is now closed only once the stream is drained or has errored.
+- Retry middleware: the large-body single-shot pass-through built its fallback `io.MultiReader` from `r.Body` *after* closing it, so reads past the buffered prefix failed with `ErrBodyReadAfterClose`. The body is now closed only once the stream is drained or has errored.
 - Latent `staticcheck` SA5011 (possible nil dereference) in `TestBuildAutocertManager_SingleListener`.
 - `unparam` finding: `resolveCompressMW` no longer returns an always-nil error.
 

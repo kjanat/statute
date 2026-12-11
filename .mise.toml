@@ -59,4 +59,15 @@ kprint = "dprint"
 
 [wrappers.actionlint]
 command = "npx"
-args    = ["-y", "--allow-remote=all", "https://pkg.pr.new/@kjanat/actionlint@master", "check", "-v", "-o", "github", "-o", "pretty", "--hyperlinks=never"]
+args    = [
+  "-y",
+  "--allow-remote=all",
+  "https://pkg.pr.new/@kjanat/actionlint@master",
+  "check",
+  "-v",
+  "-o",
+  "github",
+  "-o",
+  "pretty",
+  "--hyperlinks=never"
+]

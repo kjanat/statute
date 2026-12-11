@@ -518,8 +518,8 @@ function renderPage({ module: mod, packages, repo, total }) {
 		<link rel="manifest" href="/site.webmanifest">
 		<meta name="theme-color" content="#24358b">
 		<meta name="description" content="Exported API surface of the ${
-		esc(HOST)
-	} Go module, generated from the pkg.go.dev API.">
+			esc(HOST)
+		} Go module, generated from the pkg.go.dev API.">
 		<meta name="go-import" content="${esc(goImport)}">
 		<meta name="go-source" content="${esc(goSource)}">
 		<style>${CSS}</style>
@@ -549,10 +549,10 @@ ${packages.map(renderPackage).join('\n')}
 			</main>
 			<footer>
 				<p>Generated from the <a href="https://pkg.go.dev/${
-		esc(HOST)
-	}">pkg.go.dev</a> v1 API &mdash; ${total} exported symbols across ${packages.length} package${
-		packages.length === 1 ? '' : 's'
-	} at module version <code>${esc(mod.version)}</code>${stamp ? ` (${esc(stamp)})` : ''}.</p>
+					esc(HOST)
+				}">pkg.go.dev</a> v1 API &mdash; ${total} exported symbols across ${packages.length} package${
+					packages.length === 1 ? '' : 's'
+				} at module version <code>${esc(mod.version)}</code>${stamp ? ` (${esc(stamp)})` : ''}.</p>
 				<p>Documentation comments live in the source; this page is a reference card of the surface.</p>
 			</footer>
 		</div>

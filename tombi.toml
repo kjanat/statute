@@ -4,7 +4,7 @@
 #
 # curl -fsSLo "${OUT:-tombi.toml}" https://raw.githubusercontent.com/kjanat/kjanat/HEAD/configs/tombi.toml
 
-extends = ["https://raw.githubusercontent.com/kjanat/kjanat/refs/heads/master/configs/tombi.toml"]
+extends      = ["https://raw.githubusercontent.com/kjanat/kjanat/refs/heads/master/configs/tombi.toml"]
 toml-version = "v1.0.0"
 
 [files]

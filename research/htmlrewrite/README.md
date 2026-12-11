@@ -113,8 +113,8 @@ Context cancellation is enabled for guest execution. Tests cover cancellation be
 Inspect the complete locked Rust license inventory with:
 
 ```sh
-cargo metadata --manifest-path guest/Cargo.toml --locked --format-version 1 |
-  jq -r '.packages[] | [.name, .version, .license] | @tsv'
+cargo metadata --manifest-path guest/Cargo.toml --locked --format-version 1 \
+  | jq -r '.packages[] | [.name, .version, .license] | @tsv'
 sha256sum artifact/rewriter.wasm
 ```
 

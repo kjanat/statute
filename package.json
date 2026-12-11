@@ -1,36 +1,36 @@
 {
-  "name": "statute",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Tooling for the statute repo",
-  "homepage": "https://github.com/kjanat/statute#readme",
-  "bugs": "https://github.com/kjanat/statute/issues",
-  "repository": "https://github.com/kjanat/statute",
-  "license": "MIT",
-  "type": "module",
-  "scripts": {
-    "docs:generate": "node scripts/wiki-sync.mjs docs wiki",
-    "typecheck": "tsc --noEmit"
-  },
-  "devDependencies": {
-    "@types/node": "26.6.6",
-    "yaml": "2.9.1"
-  },
-  "devEngines": {
-    "packageManager": {
-      "name": "npm",
-      "version": ">=12",
-      "onFail": "warn"
-    },
-    "runtime": [{
-      "name": "node",
-      "version": ">=26"
-    }, {
-      "name": "bun",
-      "version": ">=1.4"
-    }, {
-      "name": "deno",
-      "version": ">=2"
-    }]
-  }
+	"name": "statute",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Tooling for the statute repo",
+	"homepage": "https://github.com/kjanat/statute#readme",
+	"bugs": "https://github.com/kjanat/statute/issues",
+	"repository": "https://github.com/kjanat/statute",
+	"license": "MIT",
+	"type": "module",
+	"scripts": {
+		"docs:generate": "node scripts/wiki-sync.mjs docs wiki",
+		"typecheck": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"@types/node": "26.6.6",
+		"yaml": "2.9.1"
+	},
+	"devEngines": {
+		"packageManager": {
+			"name": "npm",
+			"version": ">=12",
+			"onFail": "warn"
+		},
+		"runtime": [{
+			"name": "node",
+			"version": ">=26"
+		}, {
+			"name": "bun",
+			"version": ">=1.4"
+		}, {
+			"name": "deno",
+			"version": ">=2"
+		}]
+	}
 }
