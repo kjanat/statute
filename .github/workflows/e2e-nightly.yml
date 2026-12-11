@@ -19,9 +19,9 @@ jobs:
     steps:
       # The e2e image builds from the repository root; a persisted
       # credential must not reach the Docker build context.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: kjanat/mise-action@v6
       # A previous run's wreckage must never turn into this run's failure.
       - { name: sweep before, run: make e2e-clean }
       - { name: regression scenarios, run: make test-e2e-regression }
@@ -29,7 +29,7 @@ jobs:
       # on that would mask the real failure.
       - name: upload failure artifacts
         if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7
         with: { name: e2e-nightly-regression-artifacts, path: e2e/artifacts/**, if-no-files-found: warn, retention-days: 14 }
       - name: prove no orphans
         if: always()
@@ -46,16 +46,16 @@ jobs:
     # 240m go-test budget + headroom, still short of the 360m runner cap.
     timeout-minutes: 300
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: kjanat/mise-action@v6
       - { name: sweep before, run: make e2e-clean }
       # The repetition is the orphan/collision audit: every run ends with a
       # per-project orphan proof and the suite ends with a lane-wide sweep.
       - { name: smoke matrix x20, run: make test-e2e E2E_REPEAT=20 E2E_TIMEOUT=240m }
       - name: upload failure artifacts
         if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7
         with: { name: e2e-nightly-repeat-artifacts, path: e2e/artifacts/**, if-no-files-found: warn, retention-days: 14 }
       - name: prove no orphans
         if: always()
@@ -72,14 +72,14 @@ jobs:
     # 120m go-test budget + headroom for the image build.
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: kjanat/mise-action@v6
       - { name: sweep before, run: make e2e-clean }
       - { name: stress/soak tier, run: make test-e2e-soak }
       - name: upload failure artifacts
         if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7
         with: { name: e2e-nightly-soak-artifacts, path: e2e/artifacts/**, if-no-files-found: warn, retention-days: 14 }
       - name: prove no orphans
         if: always()

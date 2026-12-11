@@ -27,19 +27,19 @@ installation methods before running `make fmt-check` or `make lint`. The
 Makefile is the canonical interface for development tasks:
 
 ```sh
-make test            # all unit tests
-make test-race       # tests with -race (Linux/macOS x86_64 only — see below)
-make fmt-check       # Go source form and import grouping
-make lint            # golangci-lint
-make cover           # write coverage report + HTML
-make bench           # microbenchmarks
-make fuzz            # 30s per fuzz target
-make build-examples  # compile all examples
-make test-e2e        # black-box smoke matrix in Docker (see docs/e2e.md)
-make test-e2e-regression  # smoke + deterministic regression scenarios (PR gate)
-make test-e2e-soak   # e2e stress/soak tier
-make e2e-clean       # remove anything a killed e2e run leaked
-make all             # everything fast (the e2e lane stays separate)
+make test                # all unit tests
+make test-race           # tests with -race (Linux/macOS x86_64 only — see below)
+make fmt-check           # Go source form and import grouping
+make lint                # golangci-lint
+make cover               # write coverage report + HTML
+make bench               # microbenchmarks
+make fuzz                # 30s per fuzz target
+make build-examples      # compile all examples
+make test-e2e            # black-box smoke matrix in Docker (see docs/e2e.md)
+make test-e2e-regression # smoke + deterministic regression scenarios (PR gate)
+make test-e2e-soak       # e2e stress/soak tier
+make e2e-clean           # remove anything a killed e2e run leaked
+make all                 # everything fast (the e2e lane stays separate)
 ```
 
 ### A note on `-race`
@@ -59,7 +59,7 @@ Go's race detector (and TSAN underneath) does not work on Raspberry Pi or older 
 
 ## Dependency updates
 
-Renovate owns dependency updates for this repository. The configuration lives in [`renovate.json`](../renovate.json) at the repository root, next to the other tool configs. Dependabot's config is gone; its _security alerts_ are a repository setting rather than a file, so those keep arriving independently.
+Renovate owns dependency updates for this repository. The configuration lives in [`renovate.json`](../renovate.json) at the repository root, next to the other tool configs. Dependabot's config is gone; its *security alerts* are a repository setting rather than a file, so those keep arriving independently.
 
 Renovate covers the Go module, the npm devDependencies and their lockfile, GitHub Actions, `.mise.toml`, and the container images in `e2e/` and `examples/`. Custom regex managers pick up the golangci-lint release in `.custom-gcl.yml` and the `kjanat/gpg-signing-service` release the `sign-commits` composite action installs.
 
@@ -82,7 +82,7 @@ There is no CI job validating `renovate.json`; Renovate reports its own config e
 npx --yes --package renovate@44.112.0 -- renovate-config-validator --strict --no-global renovate.json
 ```
 
-- Keep the `--package renovate@<version>` form. Bare `renovate-config-validator` is a _different_ npm package, a third-party placeholder with no executable, so `npx renovate-config-validator` never runs the real tool.
+- Keep the `--package renovate@<version>` form. Bare `renovate-config-validator` is a *different* npm package, a third-party placeholder with no executable, so `npx renovate-config-validator` never runs the real tool.
 - Keep the version pinned. Renovate 44 declares `engines.node: ^24.11.0`, so on a newer Node an unpinned install silently walks back to 37.440.7, whose validator reports false errors for `platformCommit`, `managerFilePatterns` and `github-runners`.
 
 Note what the validator does not do: it checks syntax, unknown keys and malformed regexes, but it exits 0 on a `packageRules` entry that matches nothing at all. A rule aimed at a manager or datasource that does not exist is accepted in silence, so if a rule is meant to disable or group something, confirm it by running an extraction rather than by a clean validator run.
@@ -109,7 +109,7 @@ If the middleware changes the access-log shape, the change must be **additive** 
 
 - Run `make fmt-check` before committing. It checks Go source form with toolchain `gofmt` and import grouping with the pinned `go tool goimports`.
 - Imports are grouped as stdlib, then external deps with a blank line, then `statute.kjanat.dev` last.
-- No comments stating _what_ code does — names should be self-explanatory. Comments should answer _why_: non-obvious constraints, hidden invariants, historical context.
+- No comments stating *what* code does — names should be self-explanatory. Comments should answer *why*: non-obvious constraints, hidden invariants, historical context.
 - No `// TODO` or `// FIXME` comments in committed code. If something is genuinely deferred, open an issue and reference it from a code comment.
 - Errors include a path-style context: `fmt.Errorf("upstream %q: %w", name, err)`.
 
@@ -119,7 +119,7 @@ statute follows [Semantic Versioning](https://semver.org/) and is pre-1.0
 (minor releases may include breaking surface-API changes). The version is
 **the git tag** (`vX.Y.Z`) plus a matching `CHANGELOG.md` section — there
 is deliberately no `VERSION` file or in-source version constant. Go
-modules have no version field in `go.mod`; the module version _is_ the
+modules have no version field in `go.mod`; the module version *is* the
 tag, and `debug.ReadBuildInfo()` surfaces it at runtime. PRs do not bump
 a version; releases are cut by tagging.
 

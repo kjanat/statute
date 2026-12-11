@@ -2,7 +2,7 @@
 
 # statute
 
-> Config-as-code reverse proxy in Go. The binary _is_ the configuration.
+> Config-as-code reverse proxy in Go. The binary *is* the configuration.
 
 [![ci](https://github.com/kjanat/statute/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/kjanat/statute/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/statute.kjanat.dev.svg)](https://pkg.go.dev/statute.kjanat.dev)
@@ -17,28 +17,28 @@ package main
 import "statute.kjanat.dev"
 
 func main() {
-    statute.Main(statute.Config{
-        Listeners: statute.Listeners{
-            statute.HTTP(":80").RedirectTo("https"),
-            statute.HTTPS(":443",
-                statute.AutoTLS("example.com").Email("ops@example.com").Storage("/var/lib/statute/certs"),
-                statute.HTTP2(),
-            ),
-        },
-        Upstreams: statute.Upstreams{
-            "api": statute.Pool{
-                Backends: []statute.Backend{{Address: "10.0.0.1:8080"}, {Address: "10.0.0.2:8080"}},
-                Strategy: statute.LeastConnections,
-                HealthCheck: statute.HealthCheck{Path: "/healthz", Interval: "10s"},
-            },
-        },
-        Routes: statute.Routes{
-            statute.Match("/*").ProxyTo("api").With(statute.Timeout("30s")),
-        },
-        Defaults:      statute.Defaults{ReadHeaderTimeout: "5s", WriteTimeout: "30s", IdleTimeout: "120s"},
-        Observability: statute.Observability{AccessLog: statute.JSONLog(statute.Stdout), Metrics: statute.Prometheus(":9090", "/metrics")},
-        Shutdown:      statute.Shutdown{GracePeriod: "30s", DrainListeners: true},
-    })
+	statute.Main(statute.Config{
+		Listeners: statute.Listeners{
+			statute.HTTP(":80").RedirectTo("https"),
+			statute.HTTPS(":443",
+				statute.AutoTLS("example.com").Email("ops@example.com").Storage("/var/lib/statute/certs"),
+				statute.HTTP2(),
+			),
+		},
+		Upstreams: statute.Upstreams{
+			"api": statute.Pool{
+				Backends:    []statute.Backend{{Address: "10.0.0.1:8080"}, {Address: "10.0.0.2:8080"}},
+				Strategy:    statute.LeastConnections,
+				HealthCheck: statute.HealthCheck{Path: "/healthz", Interval: "10s"},
+			},
+		},
+		Routes: statute.Routes{
+			statute.Match("/*").ProxyTo("api").With(statute.Timeout("30s")),
+		},
+		Defaults:      statute.Defaults{ReadHeaderTimeout: "5s", WriteTimeout: "30s", IdleTimeout: "120s"},
+		Observability: statute.Observability{AccessLog: statute.JSONLog(statute.Stdout), Metrics: statute.Prometheus(":9090", "/metrics")},
+		Shutdown:      statute.Shutdown{GracePeriod: "30s", DrainListeners: true},
+	})
 }
 ```
 
@@ -154,7 +154,7 @@ statute.HTTPS(":443",
 )
 ```
 
-When a connection's direct peer falls inside one of the ranges, the client IP — as seen by the access log, rate limiting, `AllowIPs`/`DenyIPs`, and `IPHash` — comes from the configured header (`X-Forwarded-For` by default; of a multi-valued header the last value counts, the one the trusted proxy itself observed). Any other peer is its own client and its forwarded headers are ignored, so proxy-fronted and direct-origin hostnames can share a listener without the headers becoming spoofable. It applies identically over HTTP/1.1, HTTP/2, and HTTP/3 — every transport shares the listener's middleware chain. Behind Cloudflare, use it _alongside_ `BehindCloudflare()` rather than instead of it: the trust policy takes precedence for client IPs, while `BehindCloudflare()` keeps suppressing the TLS-ALPN-01 challenge that Cloudflare's edge cannot forward.
+When a connection's direct peer falls inside one of the ranges, the client IP — as seen by the access log, rate limiting, `AllowIPs`/`DenyIPs`, and `IPHash` — comes from the configured header (`X-Forwarded-For` by default; of a multi-valued header the last value counts, the one the trusted proxy itself observed). Any other peer is its own client and its forwarded headers are ignored, so proxy-fronted and direct-origin hostnames can share a listener without the headers becoming spoofable. It applies identically over HTTP/1.1, HTTP/2, and HTTP/3 — every transport shares the listener's middleware chain. Behind Cloudflare, use it *alongside* `BehindCloudflare()` rather than instead of it: the trust policy takes precedence for client IPs, while `BehindCloudflare()` keeps suppressing the TLS-ALPN-01 challenge that Cloudflare's edge cannot forward.
 
 When AutoTLS is configured anywhere in the config, the plain-HTTP listener automatically serves `/.well-known/acme-challenge/*` so HTTP-01 validation works without separate plumbing.
 
@@ -259,7 +259,7 @@ Routes are matched in declaration order; the first match wins. Patterns support 
 
 Each route declares exactly one action: a proxy (`ProxyTo("pool")`), a static-file serve (`Serve("./dir")`), a redirect (`RedirectTo(target, status)`), or an in-process handler (`Handle(h)`).
 
-`ClientIPs("10.0.0.0/8", ...)` makes client CIDRs part of route _selection_: a request from outside the ranges falls through to the next route, where `AllowIPs` middleware would answer 403 and stop. That enables conditional policies — a trusted-network route first, an authenticated fallback beneath it:
+`ClientIPs("10.0.0.0/8", ...)` makes client CIDRs part of route *selection*: a request from outside the ranges falls through to the next route, where `AllowIPs` middleware would answer 403 and stop. That enables conditional policies — a trusted-network route first, an authenticated fallback beneath it:
 
 ```go
 statute.Match("/*").Host("admin.example.com").ClientIPs("10.0.0.0/8").ProxyTo("admin"),
@@ -542,11 +542,11 @@ When `HTTP3()` is on a listener, statute runs a quic-go HTTP/3 server alongside 
 The `statute.Main(cfg)` wrapper provides standard flags:
 
 ```sh
-./myproxy -validate  # parse and resolve, exit 0/1
-./myproxy -export    # write resolved config as JSON to stdout
-./myproxy -graph     # write topology as Graphviz DOT to stdout
-./myproxy -lint      # audit the resolved config, exit 0/1
-./myproxy            # run the server
+./myproxy -validate # parse and resolve, exit 0/1
+./myproxy -export   # write resolved config as JSON to stdout
+./myproxy -graph    # write topology as Graphviz DOT to stdout
+./myproxy -lint     # audit the resolved config, exit 0/1
+./myproxy           # run the server
 ```
 
 The four operation flags are mutually exclusive; passing two exits 2.
@@ -609,7 +609,7 @@ Run any of them:
 
 ```sh
 go run ./examples/http-only
-go run ./examples/cloudflare-wildcard       # needs CLOUDFLARE_API_TOKEN
+go run ./examples/cloudflare-wildcard # needs CLOUDFLARE_API_TOKEN
 ```
 
 ## Deeper docs
@@ -622,9 +622,9 @@ go run ./examples/cloudflare-wildcard       # needs CLOUDFLARE_API_TOKEN
 ## Testing
 
 ```sh
-go test ./...  # all unit tests
-go vet  ./...  # vet
-make lint      # built-in + statute-specific linters
+go test ./... # all unit tests
+go vet ./...  # vet
+make lint     # built-in + statute-specific linters
 ```
 
 The race detector (`go test -race`) does not work on Raspberry Pi / older 64-bit Arm kernels with VMA range < 48; this is a TSAN limitation, not a code issue. `make test-race` probes for it and skips with a note instead of failing, so the target is safe to run anywhere; CI runs the detector on x86. A probe failure that is not ThreadSanitizer still fails the target.

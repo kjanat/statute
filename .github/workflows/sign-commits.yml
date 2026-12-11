@@ -29,12 +29,12 @@ jobs:
     name: sign
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
 
       - uses: $/.github/actions/sign-commits
         with:
-          signing-service-version: v1.2.0
+          signing-service-version: v2.0.0
           signing-service-url: ${{ vars.SIGNING_SERVICE_URL }}
           oidc-audience: gpg-signing-service
           key-id: ${{ vars.SIGNING_SERVICE_KEY_ID }}

@@ -6,15 +6,16 @@ monorepo_root = true
 [monorepo]
 config_roots = ["research/htmlrewrite"]
 
-[tools]
+[tools]  # tombi: format.rules.table-keys-order = "ascending"
+go   = "1.27"
 node = "26"
 npm  = "12"
 
-[tools."github:microsoft/TypeScript"]
-version = "7.0.2"
+[tools."aqua:tombi-toml/tombi"]
+version = "latest"
 
 [tools."github:WebAssembly/binaryen"]
-version        = "133"
+version        = "134.a"
 version_prefix = "version_"
 filter_bins    = ["wasm-opt"]
 
@@ -24,28 +25,26 @@ version             = "latest"
 minimum_release_age = "0s"
 depends             = ["go"]
 
-[tools."golangci-lint"]
-version = "2.16.0"
-depends = ["go"]
-
 [tools."github:kjanat/runner"]
-version = "0.28.0"
-
-[tools."github:tombi-toml/tombi"]
 version = "latest"
 
 [tools."github:kjanat/shellcheck-rs"]
 matching_regex = '^rshellcheck-.*-(aarch64|armv7|i686|x86_64)-.*\.(tar\.gz|zip)$'
 version        = "latest"
-rename_exe     = "shellcheck"
 
-[settings]
-idiomatic_version_file_enable_tools = ["go", "node", "rust"]
-node.npm_shim                       = true
-minimum_release_age                 = "0s"
-minimum_release_age_excludes        = ["github:kjanat/kprint"]
-prereleases                         = true
+[tools."github:microsoft/TypeScript"]
+version = "7.0.2"
+
+[tools."golangci-lint"]
+version = "2.16.0"
+depends = ["go"]
+
+[settings]  # tombi: format.rules.table-keys-order = "ascending"
 experimental                        = true
+idiomatic_version_file_enable_tools = ["go", "node", "rust"]
+minimum_release_age                 = "0s"
+node.npm_shim                       = true
+prereleases                         = true
 
 [bootstrap.repos]
 wiki = { url = "https://github.com/kjanat/statute.wiki.git" }
@@ -54,9 +53,22 @@ wiki = { url = "https://github.com/kjanat/statute.wiki.git" }
 auto = true
 run  = "npm ci --no-audit --no-fund"
 
-[shell_alias]
-kprint = "dprint"
-
-[wrappers.actionlint]
-command = "npx"
-args    = ["-y", "--allow-remote=all", "https://pkg.pr.new/@kjanat/actionlint@master", "check", "-v", "-o", "github", "-o", "pretty", "--hyperlinks=never"]
+[wrappers]  # tombi: format.rules.table-keys-order = "ascending"
+actionlint = {
+  command = "npx",
+  args    = [
+    "-y",
+    "--allow-remote=all",
+    "https://pkg.pr.new/@kjanat/actionlint@master",
+    "check",
+    "-v",
+    "-o",
+    "github",
+    "-o",
+    "pretty",
+    "--hyperlinks=never"
+  ]
+}
+dprint     = { command = "kprint" }
+kfmt       = { command = "kprint", "args" = ["fmt"] }
+shellcheck = { command = "rshellcheck" }
