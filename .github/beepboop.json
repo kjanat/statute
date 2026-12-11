@@ -10,7 +10,7 @@
         "prefix": "v"
       },
       "workflows": {
-        "release": {
+        "observe-release": {
           "file": "release.yml",
           "mode": "observe",
           "ref": "refs/tags/v*",
@@ -23,7 +23,7 @@
           "publications": []
         }
       },
-      "promote": {
+      "release": {
         "workflow": {
           "setup": {
             "job": "publish",
@@ -38,7 +38,8 @@
             "prefix": "v"
           }
         }
-      }
+      },
+      "packageTags": ["pkg:generic/go/statute.kjanat.dev"]
     }
   },
   "managers": ["go", "workflow"]
