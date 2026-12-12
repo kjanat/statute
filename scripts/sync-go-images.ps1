@@ -130,6 +130,8 @@ function Sync-GoImage {
 	)
 
 	$ErrorActionPreference = 'Stop'
+	# Native exits are handled explicitly for missing tags and registry fallbacks.
+	$PSNativeCommandUseErrorActionPreference = $false
 	$script:goImageSkopeo = 'quay.io/skopeo/stable:latest'
 	if ($Initialize -and !$Checkpoint) { throw 'Initialization requires a checkpoint path.' }
 	if ($Nightly -and ($Checkpoint -or !$Tags)) { throw 'Nightly requires current tags and no checkpoint.' }
