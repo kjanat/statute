@@ -4,8 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       tags:
-        description: "Optional tags, separated by commas or whitespace; empty discovers all source tags"
+        description: "Optional tags, separated by commas or whitespace; empty uses the nightly selection"
         type: string
+      backfill:
+        description: "Run an extra archive batch before the next nightly"
+        type: boolean
+        default: false
       source:
         description: "Source repositories in failover order, separated by commas or whitespace"
         default: "public.ecr.aws/docker/library/golang, docker.io/library/golang"
@@ -20,24 +24,88 @@ on:
         type: string
 permissions: { contents: read }
 concurrency: { group: sync-go-images, cancel-in-progress: false }
+defaults: { run: { shell: "actions-shell pwsh {0}" } }
 jobs:
   sync:
     if: github.repository == 'kjanat/statute' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    permissions: { contents: read, packages: write }
+    timeout-minutes: 30
+    permissions: { actions: read, contents: read, packages: write }
+    env:
+      GH_TOKEN: "${{ github.token }}"
+      SYNC_SOURCE: "${{ inputs.source || 'public.ecr.aws/docker/library/golang, docker.io/library/golang' }}"
+      SYNC_DESTINATION: "${{ inputs.destination || 'ghcr.io/kjanat/golang' }}"
+      SYNC_USERNAME: "${{ inputs.username || 'kjanat' }}"
+      SYNC_TAGS: "${{ inputs.tags }}"
     steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - name: sync Go images
-        shell: pwsh
-        env:
-          GH_TOKEN: "${{ github.token }}"
-          SYNC_TAGS: "${{ inputs.tags }}"
-          SYNC_SOURCE: "${{ inputs.source || 'public.ecr.aws/docker/library/golang, docker.io/library/golang' }}"
-          SYNC_DESTINATION: "${{ inputs.destination || 'ghcr.io/kjanat/golang' }}"
-          SYNC_USERNAME: "${{ inputs.username || 'kjanat' }}"
+      - parallel:
+          - uses: kjanat/actions-shells@v0.3.0
+          - uses: actions/checkout@v7
+            with: { persist-credentials: false }
+      - name: Sync current Go images
+        if: ${{ !inputs.backfill }}
+        timeout-minutes: ${{ case(github.event_name == 'schedule', 8, 25) }}
         run: |
           . ./scripts/sync-go-images.ps1
-          $tags = @($env:SYNC_TAGS.Trim() -split '[,\s]+' | Where-Object { $_ })
+          $tags    = @(("$env:SYNC_TAGS").Trim() -split '[,\s]+' | Where-Object { $_ })
           $sources = $env:SYNC_SOURCE.Trim() -split '[,\s]+' | Where-Object { $_ }
-          Sync-GoImage -Tags $tags -Source $sources -Destination $env:SYNC_DESTINATION -Username $env:SYNC_USERNAME
+          $options = @{
+            Source      = $sources;
+            Destination = $env:SYNC_DESTINATION;
+            Username    = $env:SYNC_USERNAME
+          }
+          if ($tags) { Sync-GoImage @options -Tags $tags } else {
+            $current = @(
+              Select-String -Path e2e/Dockerfile -Pattern '^FROM ghcr\.io/kjanat/golang:([^@\s]+)' |
+                ForEach-Object {
+                  $_.Matches[0].Groups[1].Value
+                }
+            )
+            Sync-GoImage @options -Tags $current -Nightly
+          }
+      - name: Restore archive cursor
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.backfill) }}
+        id: checkpoint
+        timeout-minutes: 3
+        run: |
+          . ./scripts/sync-go-images.ps1
+          if ($env:SYNC_TAGS) { throw 'Backfill cannot be combined with explicit tags.' }
+          $cursor = Restore-GoImageCheckpoint -Repository $env:GITHUB_REPOSITORY -Source $env:SYNC_SOURCE `
+            -Destination $env:SYNC_DESTINATION -Path (Join-Path $env:RUNNER_TEMP go-image-checkpoint.json)
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value @("name=$($cursor.Name)", "restored=$($cursor.Restored)")
+      - name: Initialize archive cursor
+        if: ${{ !cancelled() && steps.checkpoint.outcome == 'success' && steps.checkpoint.outputs.restored != 'true' }}
+        id: seed
+        timeout-minutes: 3
+        run: |
+          . ./scripts/sync-go-images.ps1
+          $sources = $env:SYNC_SOURCE.Trim() -split '[,\s]+' | Where-Object { $_ }
+          Sync-GoImage -Source $sources -Checkpoint (Join-Path $env:RUNNER_TEMP go-image-checkpoint.json) -Initialize
+      - name: Save initial archive cursor
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
+        id: seed_upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: "${{ steps.checkpoint.outputs.name }}-seed"
+          path: "${{ runner.temp }}/go-image-checkpoint.json"
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
+      - name: Resume archive batch
+        if: ${{ !cancelled() && (steps.checkpoint.outputs.restored == 'true' || steps.seed_upload.outcome == 'success') }}
+        id: backfill
+        timeout-minutes: 13
+        run: |
+          . ./scripts/sync-go-images.ps1
+          $sources = $env:SYNC_SOURCE.Trim() -split '[,\s]+' | Where-Object { $_ }
+          Sync-GoImage -Source $sources -Destination $env:SYNC_DESTINATION -Username $env:SYNC_USERNAME `
+            -Checkpoint (Join-Path $env:RUNNER_TEMP go-image-checkpoint.json)
+      - name: Save archive cursor
+        if: ${{ !cancelled() && (steps.backfill.outcome == 'success' || steps.backfill.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: "${{ steps.checkpoint.outputs.name }}"
+          path: "${{ runner.temp }}/go-image-checkpoint.json"
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
