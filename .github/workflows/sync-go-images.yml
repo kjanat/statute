@@ -41,19 +41,24 @@ jobs:
         with: { persist-credentials: false }
       - name: Sync current Go images
         if: ${{ !inputs.backfill }}
-        timeout-minutes: ${{ github.event_name == 'schedule' && 8 || 25 }}
+        timeout-minutes: ${{ case(github.event_name == 'schedule', 8, 25) }}
         shell: pwsh
         run: |
           . ./scripts/sync-go-images.ps1
           $tags = @(("$env:SYNC_TAGS").Trim() -split '[,\s]+' | Where-Object { $_ })
           $sources = $env:SYNC_SOURCE.Trim() -split '[,\s]+' | Where-Object { $_ }
-          $options = @{ Source = $sources; Destination = $env:SYNC_DESTINATION; Username = $env:SYNC_USERNAME }
-          if ($tags) {
-            Sync-GoImage @options -Tags $tags
+          $options = @{
+            Source      = $sources;
+            Destination = $env:SYNC_DESTINATION;
+            Username    = $env:SYNC_USERNAME
           }
-          else {
-            $current = @(Select-String -Path e2e/Dockerfile -Pattern '^FROM ghcr\.io/kjanat/golang:([^@\s]+)' |
-              ForEach-Object { $_.Matches[0].Groups[1].Value })
+          if ($tags) { Sync-GoImage @options -Tags $tags } else {
+            $current = @(
+              Select-String -Path e2e/Dockerfile -Pattern '^FROM ghcr\.io/kjanat/golang:([^@\s]+)' |
+                ForEach-Object {
+                  $_.Matches[0].Groups[1].Value
+                }
+            )
             Sync-GoImage @options -Tags $current -Nightly
           }
       - name: Restore archive cursor
