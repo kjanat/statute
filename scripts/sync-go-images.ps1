@@ -81,8 +81,8 @@ function Restore-GoImageCheckpoint {
 	param([string] $Repository, [string] $Source, [string] $Destination, [string] $Path)
 
 	$key = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
-		[Text.Encoding]::UTF8.GetBytes("${Source}`n${Destination}`n")
-	)).ToLowerInvariant()
+			[Text.Encoding]::UTF8.GetBytes("${Source}`n${Destination}`n")
+		)).ToLowerInvariant()
 	$name = "go-image-backfill-${key}"
 	foreach ($artifact in @($name, "${name}-seed")) {
 		$listing = gh api --paginate --slurp --method GET "repos/${Repository}/actions/artifacts" -f "name=${artifact}" -f per_page=100
