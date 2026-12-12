@@ -23,7 +23,7 @@ after the batch, including a failed batch. It leaves time for that upload outsid
 the batch's step timeout. If the entire runner is lost, the next nightly restores
 the last uploaded cursor and rechecks at most the interrupted batch. Matching
 GHCR digests prevent duplicate copies. Artifacts expire after 30 days. Dispatch
-with **backfill** enabled to run an extra batch, not to enable automatic resume.
+with **backfill** enabled to run an extra batch before the next nightly.
 
 The mirror keeps all platform manifests and uses Skopeo's `--all` and
 `--preserve-digests`. A successful copy prints the digest-pinned `FROM` line and
