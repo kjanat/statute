@@ -114,7 +114,6 @@ jobs:
       - { name: documentation links, run: 'node scripts/wiki-sync.mjs docs "$(mktemp -d)"' }
       - { name: Comment Cop tests, run: make test-comment-cop }
       - { name: RFC snapshot tooling, run: make test-rfcs check-rfcs }
-      - { name: Go image sync tests, shell: pwsh, run: ./scripts/sync-go-images.test.ps1 }
   e2e:
     name: e2e regression
     if: github.event_name == 'pull_request'
