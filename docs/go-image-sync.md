@@ -11,14 +11,19 @@ nightly selection. Sources are tried in order, defaulting to Public ECR and then
 Docker Hub. Copy failover preserves the already-resolved digest; a different
 manifest from another source cannot replace it.
 
-For the full archive, manually dispatch with **backfill** enabled and leave
-`tags` empty. The first run saves a sorted snapshot; subsequent dispatches with
-the same source and destination restore the remaining list from the latest
-checkpoint artifact. Each run attempts at most 50 tags and stops starting
-copies after eight minutes. Failed tags remain queued behind untouched tags,
-and the workflow saves progress even when a tag fails. Artifacts expire after
-30 days. If a runner is killed before upload or the artifact expires, completed
-copies are still safe: the digest comparison skips them on the next pass.
+The nightly also resumes one full-archive batch automatically. It saves the
+initial sorted tag snapshot before copying, then restores its cursor (the queue
+of remaining tags) at the start of each run. Each batch tries at most 50 tags
+and stops starting new copies after eight minutes. Failed tags stay behind
+untouched tags in the queue. Once the queue is empty, the archive pass is a no-op;
+the current Go variants still refresh nightly.
+
+The workflow writes the cursor locally after each successful tag and uploads it
+after the batch, including a failed batch. It leaves time for that upload outside
+the batch's step timeout. If the entire runner is lost, the next nightly restores
+the last uploaded cursor and rechecks at most the interrupted batch. Matching
+GHCR digests prevent duplicate copies. Artifacts expire after 30 days. Dispatch
+with **backfill** enabled to run an extra batch, not to enable automatic resume.
 
 The mirror keeps all platform manifests and uses Skopeo's `--all` and
 `--preserve-digests`. A successful copy prints the digest-pinned `FROM` line and

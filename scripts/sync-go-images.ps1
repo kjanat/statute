@@ -94,6 +94,7 @@ function Sync-GoImage {
 		[string] $Username = 'kjanat',
 		[switch] $Nightly,
 		[string] $Checkpoint,
+		[switch] $Initialize,
 		[ValidateRange(1, 200)]
 		[int] $BatchSize = 50,
 		[ValidateRange(1, 1800)]
@@ -102,25 +103,23 @@ function Sync-GoImage {
 
 	$ErrorActionPreference = 'Stop'
 	$script:goImageSkopeo = 'quay.io/skopeo/stable:latest'
+	if ($Initialize -and !$Checkpoint) { throw 'Initialization requires a checkpoint path.' }
 	if ($Nightly -and ($Checkpoint -or !$Tags)) { throw 'Nightly requires current tags and no checkpoint.' }
 	if ($Checkpoint -and $Tags) { throw 'Supply explicit tags or a backfill checkpoint, not both.' }
 	if (!$Nightly -and !$Checkpoint -and !$Tags) { throw 'Specify tags or a backfill checkpoint.' }
 
 	$clock = [Diagnostics.Stopwatch]::StartNew()
-	$token = gh auth token --hostname github.com
-	if ($LASTEXITCODE -ne 0 -or !$token) { throw 'Could not obtain GitHub token.' }
+	$restored = $Checkpoint -and (Test-Path -LiteralPath $Checkpoint)
+	if ($restored) {
+		$saved = Get-Content -Raw -LiteralPath $Checkpoint | ConvertFrom-Json -NoEnumerate
+		if ($saved -isnot [array]) { throw 'Invalid backfill checkpoint.' }
+		$Tags = @($saved)
+		if (!$Tags.Count) { Write-Host 'Backfill is complete.'; return }
+	}
 	docker pull $script:goImageSkopeo
 	if ($LASTEXITCODE -ne 0) { throw 'Could not update Skopeo.' }
-
-	if ($Checkpoint) {
-		if (Test-Path -LiteralPath $Checkpoint) {
-			$saved = Get-Content -Raw -LiteralPath $Checkpoint | ConvertFrom-Json -NoEnumerate
-			if ($saved -isnot [array]) { throw 'Invalid backfill checkpoint.' }
-			$Tags = @($saved)
-		}
-		else {
-			$Tags = @(Get-GoImageTags $Source | Sort-Object -CaseSensitive -Unique)
-		}
+	if ($Checkpoint -and !$restored) {
+		$Tags = @(Get-GoImageTags $Source | Sort-Object -CaseSensitive -Unique)
 	}
 	elseif ($Nightly) {
 		$Tags = @(Select-NightlyGoImageTags $Tags (Get-GoImageTags $Source))
@@ -131,7 +130,10 @@ function Sync-GoImage {
 
 	$remaining = @($Tags)
 	if ($Checkpoint) { Save-GoImageCheckpoint $Checkpoint $remaining }
-	if (!$remaining.Count) { Write-Host 'Backfill is complete.'; return }
+	if ($Initialize) { return }
+
+	$token = gh auth token --hostname github.com
+	if ($LASTEXITCODE -ne 0 -or !$token) { throw 'Could not obtain GitHub token.' }
 
 	$authDir = [IO.Directory]::CreateTempSubdirectory('statute-go-images-')
 	try {
