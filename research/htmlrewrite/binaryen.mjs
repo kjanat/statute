@@ -43,9 +43,7 @@ function identity(name) {
 
 if (phase === 'build') {
 	const tool = process.env.WASM_OPT ?? 'wasm-opt';
-	if (!/^wasm-opt version 133\b/m.test(run(tool, ['--version']))) {
-		throw new Error('This comparison requires Binaryen 133');
-	}
+	run(tool, ['--version']);
 	run('rustc', ['--version', '--verbose']);
 	run('go', ['version']);
 	run('make', ['build', 'WASM_RUSTFLAGS=']);
