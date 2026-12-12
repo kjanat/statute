@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.13.3] - 2026-12-12
+
+### Changed
+
+- Refresh dependencies for HTTP/3, Docker discovery, body buffering, response compression, and the migration CLI. The Traefik migration CLI now uses `go.yaml.in/yaml/v4` to read YAML inputs.
+
+- Limit the nightly Go image mirror to the pinned image and the latest stable tag of that variant. Resume the full archive backfill in bounded batches from a saved checkpoint. See the [Go image mirror guide](docs/go-image-sync.md).
+
+- Update the HTML rewriting research engine to `lol_html` v3.0.3 and use the Binaryen version pinned by mise for comparisons.
+
+### Security
+
+- Update the Go toolchain to 1.27.5 and `golang.org/x/net` to v0.65.0. Update the OpenTelemetry logs SDK to v1 in the Traefik compatibility oracle.
+
+## [0.13.2] - 2026-11-11
+
+### Changed
+
+- Update Brotli to v1.3.0, `github.com/klauspost/compress` to v1.20.4, and `go.yaml.in/yaml/v3` to v3.0.6.
+
+### Security
+
+- Update the Go toolchain to 1.27.4 and `golang.org/x/crypto` to v0.59.0.
+
 ## [0.13.1] - 2026-11-07
 
 ### Security
@@ -583,7 +607,9 @@ HTML rewriting remains a separate, opt-in research module. This release does not
 - Two-layer architecture: surface API (`statute.kjanat.dev`) and resolved schema (`statute.kjanat.dev/resolved`).
 - `statute.Resolve(cfg)` and `statute.Export(cfg, w)` for tooling. `statute.Main(cfg)` CLI wrapper with `-validate` and `-export` flags.
 
-[Unreleased]: https://github.com/kjanat/statute/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/kjanat/statute/compare/v0.13.3...HEAD
+[0.13.3]: https://github.com/kjanat/statute/compare/v0.13.2...v0.13.3
+[0.13.2]: https://github.com/kjanat/statute/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/kjanat/statute/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/kjanat/statute/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/kjanat/statute/compare/v0.11.0...v0.12.0
