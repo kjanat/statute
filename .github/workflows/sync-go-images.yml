@@ -65,29 +65,13 @@ jobs:
         if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.backfill) }}
         id: checkpoint
         timeout-minutes: 3
+        shell: pwsh
         run: |
-          if [[ -n "${SYNC_TAGS}" ]]; then
-            echo "Backfill cannot be combined with explicit tags." >&2
-            exit 1
-          fi
-          key="$(printf '%s\n' "${SYNC_SOURCE}" "${SYNC_DESTINATION}" | sha256sum | cut -d ' ' -f 1)"
-          name="go-image-backfill-${key}"
-          echo "name=${name}" >> "${GITHUB_OUTPUT}"
-          for artifact in "${name}" "${name}-seed"; do
-            runs="$(gh api --paginate --slurp --method GET "repos/${GITHUB_REPOSITORY}/actions/artifacts" \
-              -f "name=${artifact}" -f per_page=100 | jq -r '
-                [.[].artifacts[] | select(.expired == false and .workflow_run.head_branch == "master")]
-                | sort_by(.created_at, .id) | reverse | .[].workflow_run.id')"
-            while IFS= read -r run; do
-              [[ -n "${run}" ]] || continue
-              workflow="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run}" --jq .path)"
-              [[ "${workflow}" == .github/workflows/sync-go-images.yml ]] || continue
-              gh run download "${run}" --repo "${GITHUB_REPOSITORY}" --name "${artifact}" --dir "${RUNNER_TEMP}"
-              test -f "${RUNNER_TEMP}/go-image-checkpoint.json"
-              echo "restored=true" >> "${GITHUB_OUTPUT}"
-              exit 0
-            done <<< "${runs}"
-          done
+          . ./scripts/sync-go-images.ps1
+          if ($env:SYNC_TAGS) { throw 'Backfill cannot be combined with explicit tags.' }
+          $cursor = Restore-GoImageCheckpoint -Repository $env:GITHUB_REPOSITORY -Source $env:SYNC_SOURCE `
+            -Destination $env:SYNC_DESTINATION -Path (Join-Path $env:RUNNER_TEMP go-image-checkpoint.json)
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value @("name=$($cursor.Name)", "restored=$($cursor.Restored)")
       - name: Initialize archive cursor
         if: ${{ !cancelled() && steps.checkpoint.outcome == 'success' && steps.checkpoint.outputs.restored != 'true' }}
         id: seed

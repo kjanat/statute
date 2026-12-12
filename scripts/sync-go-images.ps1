@@ -77,6 +77,34 @@ function Copy-GoImageTag {
 	throw "Copy failed for ${Tag} from every source registry."
 }
 
+function Restore-GoImageCheckpoint {
+	param([string] $Repository, [string] $Source, [string] $Destination, [string] $Path)
+
+	$key = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
+		[Text.Encoding]::UTF8.GetBytes("${Source}`n${Destination}`n")
+	)).ToLowerInvariant()
+	$name = "go-image-backfill-${key}"
+	foreach ($artifact in @($name, "${name}-seed")) {
+		$listing = gh api --paginate --slurp --method GET "repos/${Repository}/actions/artifacts" -f "name=${artifact}" -f per_page=100
+		if ($LASTEXITCODE -ne 0) { throw 'Could not list archive cursor artifacts.' }
+		$candidates = ($listing -join "`n" | ConvertFrom-Json).artifacts |
+			Where-Object { !$_.expired -and $_.workflow_run.head_branch -ceq 'master' } |
+			Sort-Object created_at, id -Descending
+		foreach ($candidate in $candidates) {
+			$run = $candidate.workflow_run.id
+			$workflow = gh api "repos/${Repository}/actions/runs/${run}" --jq .path
+			if ($LASTEXITCODE -ne 0) { throw "Could not inspect workflow run ${run}." }
+			if ($workflow -cne '.github/workflows/sync-go-images.yml') { continue }
+			gh run download $run --repo $Repository --name $artifact --dir (Split-Path -Parent $Path) | Out-Null
+			if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $Path -PathType Leaf)) {
+				throw "Could not restore the archive cursor from run ${run}."
+			}
+			return @{ Name = $name; Restored = 'true' }
+		}
+	}
+	return @{ Name = $name; Restored = 'false' }
+}
+
 function Save-GoImageCheckpoint {
 	param([string] $Path, [string[]] $Remaining)
 
