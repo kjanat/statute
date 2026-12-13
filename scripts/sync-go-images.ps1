@@ -149,7 +149,10 @@ function Sync-GoImage {
 	docker pull $script:goImageSkopeo
 	if ($LASTEXITCODE -ne 0) { throw 'Could not update Skopeo.' }
 	if ($Checkpoint -and !$restored) {
-		$Tags = @(Get-GoImageTags $Source | Sort-Object -CaseSensitive -Unique)
+		# A fallback registry may list only a subset of the historical tags.
+		# Seed from the primary only; restored cursors do not discover missing tags.
+		try { $Tags = @(Get-GoImageTags $Source[0] | Sort-Object -CaseSensitive -Unique) }
+		catch { throw "Archive cursor not initialized: primary registry '$($Source[0])' is unavailable. $_" }
 	}
 	elseif ($Nightly) {
 		$Tags = @(Select-NightlyGoImageTags $Tags (Get-GoImageTags $Source))
