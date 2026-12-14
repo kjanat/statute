@@ -17,7 +17,7 @@ jobs:
       id-token: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: kjanat/beepboop/actions/begin@v1
@@ -26,11 +26,11 @@ jobs:
           execution-id: ${{ inputs.beepboop_execution_id }}
           stream: main
           operation: release
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ fromJSON(steps.beepboop.outputs.context).sourceSha }}
           persist-credentials: false
-      - uses: kjanat/mise-action@v6
+      - uses: kjanat/mise-action@f60f3913dadcd73bd6bc07982ece93d705bf74bc # v6
       - id: beepboop_publish
         name: Publish selected packages
         run: go vet ./...

@@ -13,6 +13,6 @@ jobs:
     timeout-minutes: 1
     cancel-timeout-minutes: 1
     steps:
-      - uses: actions/checkout@v7
-      - uses: kjanat/actions@fmt
-      - uses: autofix-ci/action@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: kjanat/actions@b353eb1b0229bade92ba584990d583c44409958d # fmt
+      - uses: autofix-ci/action@c5b2d67aa2274e7b5a18224e8171550871fc7e4a # v1

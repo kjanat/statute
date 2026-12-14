@@ -19,11 +19,11 @@ jobs:
     timeout-minutes: 15
     defaults: { run: { working-directory: research/htmlrewrite } }
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - uses: kjanat/mise-action@v6
+      - uses: kjanat/mise-action@f60f3913dadcd73bd6bc07982ece93d705bf74bc # v6
         with: { working_directory: research/htmlrewrite, cache: false }
       - name: Refresh source, patch, pins, lockfile and provenance
         run: |
@@ -32,7 +32,7 @@ jobs:
           make check-lol-html test-update-lol-html
       - name: Serialize generated changes as data
         run: node renovate-lol-html.mjs "$RUNNER_TEMP/lol-html-refresh/request.json"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: lol-html-refresh-${{ github.run_attempt }}
           path: ${{ runner.temp }}/lol-html-refresh/request.json

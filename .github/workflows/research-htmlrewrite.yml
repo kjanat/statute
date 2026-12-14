@@ -27,11 +27,11 @@ jobs:
     timeout-minutes: 25
     defaults: { run: { working-directory: research/htmlrewrite } }
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
       - name: LOL HTML source and pin consistency
         run: make check-lol-html
-      - uses: kjanat/mise-action@v6
+      - uses: kjanat/mise-action@f60f3913dadcd73bd6bc07982ece93d705bf74bc # v6
         with: { working_directory: research/htmlrewrite }
       - name: Parser-independent cancellation reproducer
         env: { CGO_ENABLED: 0 }
