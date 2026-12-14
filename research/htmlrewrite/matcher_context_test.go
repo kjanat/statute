@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tetratelabs/wazero"
-	"github.com/tetratelabs/wazero/api"
+	"github.com/kjanat/wazero"
+	"github.com/kjanat/wazero/api"
 )
 
 func matcherTrace(ctx context.Context, e *engine, input string, chunk int, buffered bool) ([]byte, error) {

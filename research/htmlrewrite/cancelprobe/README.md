@@ -2,9 +2,9 @@
 
 This test-only package isolates compiler-engine termination-check costs without
 HTML, Rust, WASI, linear memory, or an allocator. It depends only on wazero
-v1.12.0 and the Go standard library. It does not change the HTML engine.
+v1.12.3 and the Go standard library. It does not change the HTML engine.
 
-From `research/htmlrewrite`, with Go 1.27.1:
+From `research/htmlrewrite`, with Go 1.27.5:
 
 ```sh
 CGO_ENABLED=0 go test -v -timeout=2m ./cancelprobe
@@ -16,11 +16,11 @@ The last command requires a host on which Go's race detector can start. CI runs
 it on amd64. Both amd64 and arm64 CI run the first two commands, with 500-ms
 benchmark samples. No guest artifact or Rust toolchain is required.
 
-For an upstream reproducer, copy this directory into an empty directory, then:
+For a standalone reproducer, copy this directory into an empty directory, then:
 
 ```sh
 go mod init example.com/cancelprobe
-go get github.com/tetratelabs/wazero@v1.12.0
+go get github.com/kjanat/wazero@v1.12.3
 go test -v -timeout=2m .
 go test -run '^$' -bench . -benchtime=1s -count=3 .
 ```

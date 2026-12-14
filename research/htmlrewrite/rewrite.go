@@ -10,8 +10,8 @@ import (
 	"io"
 	"slices"
 
-	"github.com/tetratelabs/wazero"
-	"github.com/tetratelabs/wazero/api"
+	"github.com/kjanat/wazero"
+	"github.com/kjanat/wazero/api"
 )
 
 // Generated explicitly by make build; production Go builds never run Rust.

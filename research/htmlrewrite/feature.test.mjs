@@ -37,11 +37,11 @@ test('feature and private-hook tags independently control linked engine availabi
 				const info = JSON.parse(success(['list', ...flags, '-json', '.']));
 				assert.equal((info.EmbedFiles ?? []).includes('artifact/rewriter.wasm'), enabled);
 				const deps = success(['list', ...flags, '-deps', '.']);
-				assert.equal(deps.includes('github.com/tetratelabs/wazero'), enabled);
+				assert.equal(deps.includes('github.com/kjanat/wazero'), enabled);
 				const binary = join(dir, `${enabled}-${hook}.test`);
 				success(['test', ...flags, '-c', '-ldflags=-w', '-o', binary, '.']);
 				const symbols = success(['tool', 'nm', binary]);
-				assert.equal(symbols.includes('github.com/tetratelabs/wazero'), enabled);
+				assert.equal(symbols.includes('github.com/kjanat/wazero'), enabled);
 				assert.equal(readFileSync(binary).includes(guest), enabled);
 			}
 		}
