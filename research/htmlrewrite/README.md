@@ -1,6 +1,6 @@
 # HTML rewriting research
 
-`research/htmlrewrite` runs LOL HTML in WebAssembly through wazero. It tests
+`research/htmlrewrite` runs LOL HTML in WebAssembly through [kjanat/wazero](https://github.com/kjanat/wazero). It tests
 streamed HTML changes and Go callbacks for [#114](https://github.com/kjanat/statute/issues/114).
 
 Enable execution with `-tags statute_htmlrewrite`. Builds without this tag return

@@ -1,13 +1,13 @@
 module statute.kjanat.dev/research/htmlrewrite
 
-go 1.27
+go 1.27.0
 
 toolchain go1.27.5
 
 require (
 	github.com/andybalholm/brotli v1.3.0
+	github.com/kjanat/wazero v1.12.3
 	github.com/quic-go/quic-go v0.66.0
-	github.com/tetratelabs/wazero v1.12.0
 	golang.org/x/net v0.65.0
 	statute.kjanat.dev v0.0.0
 )
