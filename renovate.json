@@ -1,7 +1,6 @@
 {
 	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
 	"extends": [
-		"helpers:pinGitHubActionDigests",
 		"github>kjanat/kjanat//configs/renovate/nice",
 		"github>kjanat/beepboop:actions"
 	],
@@ -114,12 +113,6 @@
 			"matchManagers": ["github-actions"],
 			"addLabels": ["github-actions"],
 			"semanticCommitType": "ci"
-		},
-		{
-			"description": "One PR converts the remaining floating action tags to SHA pins",
-			"matchManagers": ["github-actions"],
-			"matchUpdateTypes": ["pin", "pinDigest"],
-			"groupName": "github action digest pins"
 		},
 		{
 			"description": "Same-major action moves land together instead of one PR each",
