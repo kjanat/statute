@@ -34,7 +34,7 @@ jobs:
 
       - uses: $/.github/actions/sign-commits
         with:
-          signing-service-version: v2.0.0
+          signing-service-version: v2.0.1
           signing-service-url: ${{ vars.SIGNING_SERVICE_URL }}
           oidc-audience: gpg-signing-service
           key-id: ${{ vars.SIGNING_SERVICE_KEY_ID }}
