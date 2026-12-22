@@ -16,12 +16,25 @@ func preserveRequestTrailers(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		if emptyHTTP2Request(r) {
+			empty := r.WithContext(r.Context())
+			empty.Body = http.NoBody
+			next.ServeHTTP(w, empty)
+			return
+		}
 		ctx := snapshotRetryTrailerNames(r.Context(), r.Trailer)
 		forwarded := r.WithContext(ctx)
 		forwarded.Trailer = announcedRetryTrailers(ctx)
 		forwarded.Body = &requestTrailerBody{source: r, body: r.Body, trailers: forwarded.Trailer}
 		next.ServeHTTP(w, forwarded)
 	})
+}
+
+// emptyHTTP2Request reports a request that can deliver neither a body nor
+// trailers. Go's HTTP/2 server drops trailers that the request did not declare
+// and gives an empty request a body other than http.NoBody.
+func emptyHTTP2Request(r *http.Request) bool {
+	return r.ProtoMajor == 2 && r.ContentLength == 0 && len(r.Trailer) == 0
 }
 
 type requestTrailerBody struct {
