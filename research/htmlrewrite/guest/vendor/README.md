@@ -65,8 +65,8 @@ pins, lockfile and provenance without write permissions or referenced secrets.
 It uploads a short-lived JSON artifact. `Publish LOL HTML source` runs separately
 from a pinned default-branch revision, validates that artifact as data, and
 publishes one signed GitHub commit. It never checks out or runs PR code and has
-no permission to dispatch workflows. Both workflows use the repository's
-`GITHUB_TOKEN` and GitHub-hosted runners.
+no permission to dispatch workflows. The repository token is read-only.
+Only the commit uses a Beepboop App token with contents write access.
 
 The refresh workflow accepts only the same repository's Renovate PR on
 `renovate/lol-html-source-refresh`. It rejects unrelated generated paths and
@@ -105,10 +105,11 @@ the patch applies cleanly. Upstream characterization may need updating if the
 release fixes the original bug; retain Statute's ownership regressions. Remove
 the local delta only when upstream satisfies those same regressions.
 
-GitHub queues PR workflows triggered by a `GITHUB_TOKEN` commit for approval.
-Select **Approve workflows to run** in the PR after publication. The publisher
-does not bypass that boundary by dispatching PR-controlled workflows with access
-to repository secrets. The consistency gate remains in the required `test` job.
+Beepboop requires an owner-started publisher because the generation run
+belongs to Renovate. The owner should maintain the two-hour cron schedule
+on `master` or run **Publish LOL HTML source** manually on `master` within
+the artifact's one-day lifetime. The App commit triggers normal PR checks
+and skips another source refresh. The required `test` job checks consistency.
 
 The reproduction and patch have been [submitted to upstream's existing issue](https://github.com/cloudflare/lol-html/issues/110#issuecomment-6027575856).
 The matcher-context hook is an additional downstream extension; the linked

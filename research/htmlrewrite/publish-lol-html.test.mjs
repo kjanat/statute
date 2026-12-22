@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { targetVersion } from './check-lol-html.mjs';
-import publish, { readArtifact, validateRequest } from './publish-lol-html.mjs';
+import publish, { findGeneration, readArtifact, validateRequest } from './publish-lol-html.mjs';
 
 const repository = 'kjanat/statute';
 const guest = join(dirname(fileURLToPath(import.meta.url)), 'guest');
@@ -75,8 +75,9 @@ function fixture() {
 		artifacts: [{ id: 12, name: 'lol-html-refresh-1', expired: false, size_in_bytes: 100 }],
 		context: {
 			repo: { owner: 'kjanat', repo: 'statute' },
-			payload: { workflow_run: { id: 42, run_attempt: 1 }, repository: { default_branch: 'master' } },
+			payload: { repository: { default_branch: 'master' } },
 		},
+		generation: { id: 42, run_attempt: 1 },
 		core: { info() {} },
 	};
 	f.github = {
@@ -101,6 +102,8 @@ function fixture() {
 				},
 			},
 		},
+	};
+	f.app = {
 		graphql: async (query, { input }) => {
 			f.commits.push(input);
 			return { createCommitOnBranch: { commit: { oid: 'b'.repeat(40) } } };
@@ -108,6 +111,34 @@ function fixture() {
 	};
 	return f;
 }
+
+test('only the latest successful generation for the open Renovate head can request a token', async () => {
+	const f = fixture();
+	f.github.rest.pulls.list = async () => ({ data: [f.pr] });
+	f.github.rest.actions.listWorkflowRuns = async options => {
+		assert.equal(options.head_sha, head);
+		assert.equal(options.workflow_id, 'renovate-lol-html.yml');
+		assert.equal(options.event, 'pull_request');
+		return { data: { workflow_runs: [f.run] } };
+	};
+	assert.deepEqual(await findGeneration(f), f.generation);
+	f.run.conclusion = 'failure';
+	assert.equal(await findGeneration(f), null);
+	f.run.conclusion = 'success';
+	f.run.actor = { login: 'beepboop-by-kjanat[bot]' };
+	assert.equal(await findGeneration(f), null);
+	f.github.rest.pulls.list = async () => ({ data: [] });
+	assert.equal(await findGeneration(f), null);
+});
+
+test('a failed App commit never falls back to the read client', async () => {
+	const f = fixture();
+	f.app.graphql = async () => {
+		throw new Error('App denied');
+	};
+	await assert.rejects(publish(f), /App denied/);
+	assert.deepEqual(f.commits, []);
+});
 
 test('publisher preserves source changes, leases the head and never dispatches PR workflows', async () => {
 	const f = fixture();
@@ -145,6 +176,7 @@ test('wrong run event, repository, workflow, attempt, status and branch fail clo
 		const mutate of [
 			f => f.run.event = 'push',
 			f => f.run.actor = { login: 'github-actions[bot]' },
+			f => f.run.actor = { login: 'beepboop-by-kjanat[bot]' },
 			f => f.run.head_repository.full_name = 'outsider/statute',
 			f => f.run.repository.full_name = 'outsider/statute',
 			f => f.run.path = '.github/workflows/ci.yml',
