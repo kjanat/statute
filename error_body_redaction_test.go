@@ -1,11 +1,13 @@
 package statute
 
 import (
+	"bytes"
 	"compress/gzip"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -170,6 +172,10 @@ func TestRedactErrorBody_UninspectableBodiesFailClosed(t *testing.T) {
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = io.WriteString(w, rateLimitError)
 		},
+		"too many matches": func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, strings.Repeat(rateLimitError, maxErrorBodyMatches+1))
+		},
 		"oversized": func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = io.WriteString(w, rateLimitError+strings.Repeat("x", int(defaultMaxResponseBodyBytes)))
@@ -266,5 +272,157 @@ func TestRedactErrorBody_RejectsUnusablePatterns(t *testing.T) {
 	mw := mustResolveMW(t, addressRedaction())
 	if mw.Type != resolved.MWRedactErrorBody || mw.ErrorBodyPattern == "" || mw.ErrorBodyReplacement != "${1}this proxy" {
 		t.Errorf("resolved model: %+v", mw)
+	}
+}
+
+func TestRedactErrorBody_ReplacementOutputIsBounded(t *testing.T) {
+	t.Parallel()
+	const matchIndexBytes = maxErrorBodyMatches * (64 + 16*2)
+	for name, tc := range map[string]struct {
+		limit, budget int64
+		status        int
+	}{
+		"exceeds body limit":          {1024, defaultResponseBufferBudgetBytes, http.StatusBadGateway},
+		"match index exhausts budget": {1 << 20, 1024, http.StatusServiceUnavailable},
+		"replacement exhausts budget": {1 << 20, matchIndexBytes + 1024, http.StatusServiceUnavailable},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			mw := mustResolveMW(t, RedactErrorBody(`(a+)`, strings.Repeat("$1 ", 5000)))
+			mw.MaxResponseBodyBytes, mw.ResponseBufferBudgetBytes = tc.limit, tc.budget
+			rec := runRequest(t, redactErrorBodyHandler(mw, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = io.WriteString(w, strings.Repeat("a", 100))
+			})), httptest.NewRequest(http.MethodGet, "/", http.NoBody))
+			if rec.Code != tc.status || rec.Body.Len() != 0 {
+				t.Fatalf("got %d with %d body bytes, want empty %d", rec.Code, rec.Body.Len(), tc.status)
+			}
+		})
+	}
+}
+
+func TestErrorBodyRedactor_MatchesReplaceAllAndReleasesBudget(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ pattern, replacement, body string }{
+		{`(limit for )[0-9.]+`, "${1}this proxy", "limit for 203.0.113.7 and limit for 192.0.2.1!"},
+		{`(?P<user>\w+)@(\w+)`, "$user at $2, $$ $missing", "é kaj@example ü root@host"},
+		{`(a)|(b)`, "[$1|$2|$0]", "abcab"},
+		{`\b`, "|", "two words"},
+		{`(?m)^x`, "", "x\nxx\nx"},
+	} {
+		pattern := regexp.MustCompile(tc.pattern)
+		budget := newResponseBufferBudget(0)
+		got, reserved, failure := newErrorBodyRedactor(pattern, []byte(tc.replacement)).redact([]byte(tc.body), 1<<20, budget)
+		want := pattern.ReplaceAll([]byte(tc.body), []byte(tc.replacement))
+		if failure != 0 || !bytes.Equal(got, want) || reserved != int64(len(want)) || cap(got) < len(want) || budget.used != reserved {
+			t.Errorf("%q: got %q reserved %d used %d failure %d, want %q", tc.pattern, got, reserved, budget.used, failure, want)
+		}
+	}
+}
+
+func TestRedactErrorBody_DiscardedAttemptInvalidatesCache(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	h := chain(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		w.Header().Set("Cache-Control", "max-age=60")
+		if calls%2 == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			w.Header().Del("Cache-Control")
+			return
+		}
+		_, _ = io.WriteString(w, "body")
+	}), Cache("1h"), Retry(2, OnStatus(http.StatusServiceUnavailable)), addressRedaction())
+	for range 2 {
+		if got := runRequest(t, h, httptest.NewRequest(http.MethodGet, "/", http.NoBody)); got.Code != http.StatusOK || got.Body.String() != "body" {
+			t.Fatalf("got %d %q", got.Code, got.Body)
+		}
+	}
+	if calls != 4 {
+		t.Fatalf("unsafe discarded attempt allowed retention: calls=%d", calls)
+	}
+}
+
+func TestRedactErrorBody_ImplicitSuccessAndRepeatedStatus(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		produce func(http.ResponseWriter)
+		status  int
+		body    string
+	}{
+		"flush first": {func(w http.ResponseWriter) {
+			_ = http.NewResponseController(w).Flush()
+			_, _ = io.WriteString(w, rateLimitError)
+		}, http.StatusOK, rateLimitError},
+		"read from": {func(w http.ResponseWriter) {
+			_, _ = w.(io.ReaderFrom).ReadFrom(strings.NewReader(rateLimitError))
+		}, http.StatusOK, rateLimitError},
+		"error read from": {func(w http.ResponseWriter) {
+			w.WriteHeader(http.StatusForbidden)
+			_ = http.NewResponseController(w).Flush()
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.(io.ReaderFrom).ReadFrom(strings.NewReader("missing"))
+		}, http.StatusForbidden, "missing"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := redactErrorBodyHandler(mustResolveMW(t, addressRedaction()), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				tc.produce(w)
+			}))
+			rec := runRequest(t, h, httptest.NewRequest(http.MethodGet, "/", http.NoBody))
+			if rec.Code != tc.status || rec.Body.String() != tc.body {
+				t.Fatalf("got %d %q", rec.Code, rec.Body)
+			}
+		})
+	}
+}
+
+func TestRedactErrorBody_ApplicationPanicPropagates(t *testing.T) {
+	t.Parallel()
+	h := redactErrorBodyHandler(mustResolveMW(t, addressRedaction()), http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic("application failure")
+	}))
+	defer func() {
+		if value := recover(); value != "application failure" {
+			t.Errorf("got panic %v", value)
+		}
+	}()
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", http.NoBody))
+}
+
+func TestRedactErrorBody_UpgradeKeepsConnection(t *testing.T) {
+	t.Parallel()
+	front := redactionServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		conn, stream, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.Close()
+		_, _ = stream.WriteString("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n")
+		_ = stream.Flush()
+		_, _ = io.CopyN(conn, stream, int64(len(rateLimitError)))
+	}, addressRedaction())
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, front.URL, http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Connection", "Upgrade")
+	req.Header.Set("Upgrade", "echo")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	stream, ok := res.Body.(io.ReadWriter)
+	if res.StatusCode != http.StatusSwitchingProtocols || !ok {
+		t.Fatalf("got %d, writable %t", res.StatusCode, ok)
+	}
+	if _, err := io.WriteString(stream, rateLimitError); err != nil {
+		t.Fatal(err)
+	}
+	echoed := make([]byte, len(rateLimitError))
+	if _, err := io.ReadFull(stream, echoed); err != nil || string(echoed) != rateLimitError {
+		t.Fatalf("got %q, %v", echoed, err)
 	}
 }

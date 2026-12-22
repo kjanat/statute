@@ -12,6 +12,8 @@ import (
 	"statute.kjanat.dev/resolved"
 )
 
+const maxErrorBodyMatches = 4096
+
 type redactErrorBodyMW struct{ pattern, replacement string }
 
 func (*redactErrorBodyMW) statuteMiddleware() {}
@@ -23,7 +25,8 @@ func (*redactErrorBodyMW) statuteMiddleware() {}
 //	statute.RedactErrorBody(`(rate limit exceeded for )[0-9a-f.:]+`, "${1}this proxy")
 //
 // Inner handlers receive no Accept-Encoding. An error body that still arrives
-// encoded or exceeds 8 MiB becomes an empty 502.
+// encoded, exceeds 8 MiB before or after redaction, or has more than 4096
+// matches becomes an empty 502.
 func RedactErrorBody(pattern, replacement string) *redactErrorBodyMW {
 	return &redactErrorBodyMW{pattern: pattern, replacement: replacement}
 }
@@ -46,15 +49,13 @@ func (m *redactErrorBodyMW) resolve() (resolved.Middleware, error) {
 }
 
 func redactErrorBodyHandler(m resolved.Middleware, next http.Handler) http.Handler {
-	pattern := regexp.MustCompile(m.ErrorBodyPattern)
-	replacement := []byte(m.ErrorBodyReplacement)
+	redactor := newErrorBodyRedactor(regexp.MustCompile(m.ErrorBodyPattern), []byte(m.ErrorBodyReplacement))
 	budget := newResponseBufferBudget(m.ResponseBufferBudgetBytes)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		inner := r.WithContext(r.Context())
 		inner.Header = r.Header.Clone()
 		deleteHeaderFold(inner.Header, "Accept-Encoding")
-		capture := &errorBodyWriter{ResponseWriter: w, body: newLimitedResponseBuffer(m.MaxResponseBodyBytes)}
-		capture.body.budget = budget
+		capture := newErrorBodyWriter(w, r, m.MaxResponseBodyBytes, budget)
 		defer capture.body.release()
 		serveUntilBufferLimit(next, capture, inner)
 		if !capture.capturing {
@@ -68,7 +69,7 @@ func redactErrorBodyHandler(m resolved.Middleware, next http.Handler) http.Handl
 			refuseErrorBody(w, http.StatusBadGateway)
 			return
 		}
-		capture.replayRedacted(r.Method, pattern, replacement)
+		capture.replayRedacted(r.Method, redactor)
 	})
 }
 
@@ -82,6 +83,9 @@ func serveUntilBufferLimit(next http.Handler, w *errorBodyWriter, r *http.Reques
 		}
 	}()
 	next.ServeHTTP(w, r)
+	if w.capturing && w.observer != nil {
+		w.observer.finish()
+	}
 }
 
 func refuseErrorBody(w http.ResponseWriter, status int) {
@@ -103,16 +107,31 @@ func encodedResponse(h http.Header) bool {
 type errorBodyWriter struct {
 	http.ResponseWriter
 	body        *responseBuffer
+	observer    *cacheCommitObserver
 	wroteHeader bool
 	capturing   bool
 }
 
+func newErrorBodyWriter(w http.ResponseWriter, r *http.Request, limit int64, budget *responseBufferBudget) *errorBodyWriter {
+	body := newLimitedResponseBuffer(limit)
+	body.budget = budget
+	body.multiplexed = r.ProtoMajor >= 2
+	capture := &errorBodyWriter{ResponseWriter: w, body: body}
+	if observation := cacheObservationFrom(r.Context()); observation != nil {
+		capture.observer = &cacheCommitObserver{ResponseWriter: w, observation: observation}
+	}
+	return capture
+}
+
 func (w *errorBodyWriter) WriteHeader(status int) {
-	if w.wroteHeader {
+	if w.wroteHeader || (status == http.StatusSwitchingProtocols && w.body.multiplexed) {
 		return
 	}
 	if status >= http.StatusBadRequest {
 		w.wroteHeader, w.capturing = true, true
+		if w.observer != nil {
+			w.observer.capture()
+		}
 		w.body.WriteHeader(status)
 		return
 	}
@@ -151,10 +170,21 @@ func (w *errorBodyWriter) Flush() {
 
 func (w *errorBodyWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-func (w *errorBodyWriter) replayRedacted(method string, pattern *regexp.Regexp, replacement []byte) {
+func (w *errorBodyWriter) replayRedacted(method string, redactor *errorBodyRedactor) {
 	header := w.Header()
 	original := w.body.body.Bytes()
-	matched := pattern.Match(original)
+	matched := redactor.pattern.Match(original)
+	var redacted []byte
+	if matched {
+		var reserved int64
+		var failureStatus int
+		redacted, reserved, failureStatus = redactor.redact(original, w.body.maxBodyBytes, w.body.budget)
+		defer w.body.budget.release(reserved)
+		if failureStatus != 0 {
+			refuseErrorBody(w.ResponseWriter, failureStatus)
+			return
+		}
+	}
 	if matched || method == http.MethodHead {
 		stripResponseTrailers(header)
 		for _, name := range []string{headerContentLength, headerETag, headerContentMD5, headerDigest, headerContentDigest, headerReprDigest} {
@@ -166,8 +196,66 @@ func (w *errorBodyWriter) replayRedacted(method string, pattern *regexp.Regexp, 
 		w.body.replay(w.ResponseWriter)
 		return
 	}
-	redacted := pattern.ReplaceAll(original, replacement)
 	header.Set(headerContentLength, strconv.Itoa(len(redacted)))
 	w.ResponseWriter.WriteHeader(w.body.status)
 	_, _ = w.ResponseWriter.Write(redacted)
+}
+
+// errorBodyRedactor knows the exact expansion size of its replacement, so the
+// output is measured and reserved before it is allocated.
+type errorBodyRedactor struct {
+	pattern      *regexp.Regexp
+	replacement  []byte
+	literalBytes int64
+	captureUses  []int64
+}
+
+func newErrorBodyRedactor(pattern *regexp.Regexp, replacement []byte) *errorBodyRedactor {
+	groups := pattern.NumSubexp() + 1
+	match := make([]int, 2*groups)
+	literalBytes := int64(len(pattern.Expand(nil, replacement, []byte("x"), match)))
+	captureUses := make([]int64, groups)
+	for group := range captureUses {
+		match[2*group+1] = 1
+		captureUses[group] = int64(len(pattern.Expand(nil, replacement, []byte("x"), match))) - literalBytes
+		match[2*group+1] = 0
+	}
+	return &errorBodyRedactor{pattern: pattern, replacement: replacement, literalBytes: literalBytes, captureUses: captureUses}
+}
+
+// redact returns the redacted body and the bytes that the caller must release.
+// A nonzero failure status replaces the body.
+func (r *errorBodyRedactor) redact(original []byte, limit int64, budget *responseBufferBudget) (redacted []byte, reserved int64, failureStatus int) {
+	matchBytes := maxErrorBodyMatches * int64(64+16*len(r.captureUses))
+	if !budget.reserve(matchBytes) {
+		return nil, 0, http.StatusServiceUnavailable
+	}
+	defer budget.release(matchBytes)
+	matches := r.pattern.FindAllSubmatchIndex(original, maxErrorBodyMatches+1)
+	size := r.redactedSize(len(original), matches)
+	if len(matches) > maxErrorBodyMatches || size > limit {
+		return nil, 0, http.StatusBadGateway
+	}
+	if !budget.reserve(size) {
+		return nil, 0, http.StatusServiceUnavailable
+	}
+	redacted = make([]byte, 0, size)
+	end := 0
+	for _, match := range matches {
+		redacted = append(redacted, original[end:match[0]]...)
+		redacted = r.pattern.Expand(redacted, r.replacement, original, match)
+		end = match[1]
+	}
+	return append(redacted, original[end:]...), size, 0
+}
+
+func (r *errorBodyRedactor) redactedSize(originalBytes int, matches [][]int) int64 {
+	size := int64(originalBytes)
+	for _, match := range matches {
+		size += r.literalBytes - int64(match[1]-match[0])
+		for group, uses := range r.captureUses {
+			size += uses * int64(match[2*group+1]-match[2*group])
+		}
+	}
+	return size
 }

@@ -557,10 +557,13 @@ fallback and Docker generation tests prove route scope and configuration parity.
 
 RedactErrorBody is an ordinary route wrapper at its declared position. It holds back
 4xx and 5xx responses in its own bounded response-buffer budget and passes every
-other response and protocol upgrade through. It fails closed: an oversized or
-encoded error body becomes an empty 502, and an exhausted budget becomes an empty
-503. The inner request carries no Accept-Encoding; the caller's request is
-unchanged. Cache stores only 2xx responses, so no redacted body reaches a cache.
+other response and protocol upgrade through. Match indexes and the redacted body
+are reserved in that budget before allocation. It fails closed: an encoded error
+body, one that is oversized before or after redaction, or one with more than 4096
+matches becomes an empty 502, and an exhausted budget becomes an empty 503. A
+captured error commits its freshness policy to the request's cache observation.
+The inner request carries no Accept-Encoding; the caller's request is unchanged.
+Cache stores only 2xx responses, so no redacted body reaches a cache.
 
 ### Traefik-compatible body buffering
 

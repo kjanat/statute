@@ -522,7 +522,9 @@ statute.Match("/*").Host("api.example.com").ProxyTo("github").With(
 
 Responses below 400 and protocol upgrades pass through and keep streaming.
 Error responses are buffered up to 8 MiB each and 64 MiB per middleware instance.
-A larger body becomes an empty 502, and exhausted capacity becomes an empty 503.
+The redacted body counts toward the same limits. A larger body, before or after
+redaction, or one with more than 4096 matches becomes an empty 502. Exhausted
+capacity becomes an empty 503.
 
 The middleware removes `Accept-Encoding` from the request that its inner handlers
 receive. An error body that still arrives encoded becomes an empty 502.
