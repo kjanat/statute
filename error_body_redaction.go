@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -202,31 +203,46 @@ func (w *errorBodyWriter) replayRedacted(method string, redactor *errorBodyRedac
 }
 
 // errorBodyRedactor knows the exact expansion size of its replacement, so the
-// output is measured and reserved before it is allocated.
+// output is measured and reserved before it is allocated. A name shared by
+// several groups expands to the first one that participates in the match.
 type errorBodyRedactor struct {
 	pattern      *regexp.Regexp
 	replacement  []byte
 	literalBytes int64
-	captureUses  []int64
+	captures     []replacementCapture
+}
+
+type replacementCapture struct {
+	numberedUses, namedUses int64
+	previousSameName        int
 }
 
 func newErrorBodyRedactor(pattern *regexp.Regexp, replacement []byte) *errorBodyRedactor {
-	groups := pattern.NumSubexp() + 1
-	match := make([]int, 2*groups)
-	literalBytes := int64(len(pattern.Expand(nil, replacement, []byte("x"), match)))
-	captureUses := make([]int64, groups)
-	for group := range captureUses {
-		match[2*group+1] = 1
-		captureUses[group] = int64(len(pattern.Expand(nil, replacement, []byte("x"), match))) - literalBytes
-		match[2*group+1] = 0
+	unnamed := regexp.MustCompile(strings.Repeat("()", pattern.NumSubexp()))
+	match := slices.Repeat([]int{-1}, 2*(pattern.NumSubexp()+1))
+	expandedBytes := func(names *regexp.Regexp) int64 {
+		return int64(len(names.Expand(nil, replacement, []byte("x"), match)))
 	}
-	return &errorBodyRedactor{pattern: pattern, replacement: replacement, literalBytes: literalBytes, captureUses: captureUses}
+	r := &errorBodyRedactor{pattern: pattern, replacement: replacement, literalBytes: expandedBytes(pattern)}
+	latest := make(map[string]int)
+	for group, name := range pattern.SubexpNames() {
+		match[2*group], match[2*group+1] = 0, 1
+		numbered := expandedBytes(unnamed) - r.literalBytes
+		capture := replacementCapture{numberedUses: numbered, namedUses: expandedBytes(pattern) - r.literalBytes - numbered, previousSameName: -1}
+		match[2*group], match[2*group+1] = -1, -1
+		if previous, ok := latest[name]; ok && name != "" {
+			capture.previousSameName = previous
+		}
+		latest[name] = group
+		r.captures = append(r.captures, capture)
+	}
+	return r
 }
 
 // redact returns the redacted body and the bytes that the caller must release.
 // A nonzero failure status replaces the body.
 func (r *errorBodyRedactor) redact(original []byte, limit int64, budget *responseBufferBudget) (redacted []byte, reserved int64, failureStatus int) {
-	matchBytes := maxErrorBodyMatches * int64(64+16*len(r.captureUses))
+	matchBytes := maxErrorBodyMatches * int64(64+16*len(r.captures))
 	if !budget.reserve(matchBytes) {
 		return nil, 0, http.StatusServiceUnavailable
 	}
@@ -253,9 +269,22 @@ func (r *errorBodyRedactor) redactedSize(originalBytes int, matches [][]int) int
 	size := int64(originalBytes)
 	for _, match := range matches {
 		size += r.literalBytes - int64(match[1]-match[0])
-		for group, uses := range r.captureUses {
+		for group, capture := range r.captures {
+			uses := capture.numberedUses
+			if !r.earlierNamesakeParticipates(group, match) {
+				uses += capture.namedUses
+			}
 			size += uses * int64(match[2*group+1]-match[2*group])
 		}
 	}
 	return size
+}
+
+func (r *errorBodyRedactor) earlierNamesakeParticipates(group int, match []int) bool {
+	for previous := r.captures[group].previousSameName; previous >= 0; previous = r.captures[previous].previousSameName {
+		if match[2*previous] >= 0 {
+			return true
+		}
+	}
+	return false
 }

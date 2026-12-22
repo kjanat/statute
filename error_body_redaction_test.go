@@ -301,6 +301,19 @@ func TestRedactErrorBody_ReplacementOutputIsBounded(t *testing.T) {
 	}
 }
 
+func TestRedactErrorBody_SharedCaptureNameIsBounded(t *testing.T) {
+	t.Parallel()
+	mw := mustResolveMW(t, RedactErrorBody(`(?P<x>a)|(?P<x>b+)`, "${x}${x}${x}${x}"))
+	mw.MaxResponseBodyBytes = 8
+	rec := runRequest(t, redactErrorBodyHandler(mw, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, "bbbb")
+	})), httptest.NewRequest(http.MethodGet, "/", http.NoBody))
+	if rec.Code != http.StatusBadGateway || rec.Body.Len() != 0 {
+		t.Fatalf("got %d %q, want empty 502", rec.Code, rec.Body)
+	}
+}
+
 func TestErrorBodyRedactor_MatchesReplaceAllAndReleasesBudget(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ pattern, replacement, body string }{
@@ -308,6 +321,8 @@ func TestErrorBodyRedactor_MatchesReplaceAllAndReleasesBudget(t *testing.T) {
 		{`(?P<user>\w+)@(\w+)`, "$user at $2, $$ $missing", "é kaj@example ü root@host"},
 		{`(a)|(b)`, "[$1|$2|$0]", "abcab"},
 		{`\b`, "|", "two words"},
+		{`(?P<x>a)|(?P<x>b+)`, "${x}${x}${x}${x}", "bbbb a bb"},
+		{`(?P<x>a)?(?P<x>b+)(?P<x>c)?`, "$x-$1-$2-$3-$x", "abbc bb bbbc"},
 		{`(?m)^x`, "", "x\nxx\nx"},
 	} {
 		pattern := regexp.MustCompile(tc.pattern)
