@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-22
+
 ### Added
 
 - Add `RedactErrorBody(pattern, replacement)`. It replaces every regular-expression match in 4xx and 5xx response bodies and streams other responses unchanged. Use it to hide addresses or internal names that an upstream puts in its error messages. See [error-body redaction](docs/production.md#error-body-redaction).
@@ -611,7 +613,8 @@ HTML rewriting remains a separate, opt-in research module. This release does not
 - Two-layer architecture: surface API (`statute.kjanat.dev`) and resolved schema (`statute.kjanat.dev/resolved`).
 - `statute.Resolve(cfg)` and `statute.Export(cfg, w)` for tooling. `statute.Main(cfg)` CLI wrapper with `-validate` and `-export` flags.
 
-[Unreleased]: https://github.com/kjanat/statute/compare/v0.13.3...HEAD
+[Unreleased]: https://github.com/kjanat/statute/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/kjanat/statute/compare/v0.13.3...v0.14.0
 [0.13.3]: https://github.com/kjanat/statute/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/kjanat/statute/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/kjanat/statute/compare/v0.13.0...v0.13.1
