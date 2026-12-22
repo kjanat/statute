@@ -33,7 +33,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: kjanat/gpg-signing-service@v2.0.0
+    - uses: kjanat/gpg-signing-service@v2.0.1
       with: { version: "${{ inputs.signing-service-version }}" }
 
     - id: oidc
