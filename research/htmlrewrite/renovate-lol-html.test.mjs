@@ -9,11 +9,12 @@ import { collectChanges, createRequest, eligible } from './renovate-lol-html.mjs
 
 const repository = 'kjanat/statute';
 const original = join(dirname(fileURLToPath(import.meta.url)), 'guest');
+const head = 'a'.repeat(40);
 const pr = {
 	number: 293,
 	state: 'open',
 	user: { login: 'renovate[bot]' },
-	head: { ref: 'renovate/lol-html-source-refresh', sha: 'a'.repeat(40), repo: { full_name: repository } },
+	head: { ref: 'renovate/lol-html-source-refresh', sha: head, repo: { full_name: repository } },
 	base: { repo: { full_name: repository } },
 };
 
@@ -50,20 +51,19 @@ test('only the same-repository Renovate source-refresh PR is eligible', () => {
 	}
 });
 
-test('generation serializes additions and deletions with the inspected PR identity', t => {
+test('generation serializes additions and deletions with the inspected head', t => {
 	const f = fixture(t);
 	writeFileSync(join(f.guest, 'vendor/lol_html/new.rs'), 'new source\n');
 	rmSync(join(f.guest, 'vendor/lol_html/old.rs'));
-	const request = createRequest(f.root, pr, repository);
-	assert.equal(request.head_sha, pr.head.sha);
-	assert.equal(request.pull_request, 293);
+	const request = createRequest(f.root, head, repository);
+	assert.equal(request.head_sha, head);
 	assert.equal(request.repository, repository);
 	assert.deepEqual(request.changes.deletions, [{ path: 'research/htmlrewrite/guest/vendor/lol_html/old.rs' }]);
 	assert.equal(Buffer.from(request.changes.additions[0].contents, 'base64').toString(), 'new source\n');
 });
 
 test('no-op refresh serializes an empty change set', t => {
-	assert.deepEqual(createRequest(fixture(t).root, pr, repository).changes, { additions: [], deletions: [] });
+	assert.deepEqual(createRequest(fixture(t).root, head, repository).changes, { additions: [], deletions: [] });
 });
 
 test('unrelated changes and symlinks cannot enter the generation request', t => {
@@ -78,18 +78,16 @@ test('unrelated changes and symlinks cannot enter the generation request', t => 
 
 test('CLI writes the artifact outside the checkout without a GitHub credential', t => {
 	const f = fixture(t);
-	const event = join(f.root, '.git/event.json');
 	const output = join(f.root, '.git/artifact/request.json');
-	writeFileSync(event, JSON.stringify({ pull_request: pr }));
 	execFileSync(process.execPath, [fileURLToPath(new URL('./renovate-lol-html.mjs', import.meta.url)), output], {
 		env: {
 			...process.env,
-			GITHUB_EVENT_PATH: event,
+			GITHUB_SHA: head,
 			GITHUB_WORKSPACE: f.root,
 			GITHUB_REPOSITORY: repository,
 			GITHUB_TOKEN: '',
 			GH_TOKEN: '',
 		},
 	});
-	assert.equal(JSON.parse(readFileSync(output)).head_sha, pr.head.sha);
+	assert.equal(JSON.parse(readFileSync(output)).head_sha, head);
 });

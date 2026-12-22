@@ -1,27 +1,21 @@
 name: Generate LOL HTML source
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    branches: [master]
-    paths:
-      - research/htmlrewrite/guest/Cargo.toml
-      - research/htmlrewrite/guest/Cargo.lock
+  # Beepboop starts the publisher after push runs, never after pull_request runs.
+  push: { branches: [renovate/lol-html-source-refresh] }
 permissions: { contents: read }
-concurrency: { group: "lol-html-refresh-${{ github.event.pull_request.number }}", cancel-in-progress: false }
+concurrency: { group: lol-html-refresh, cancel-in-progress: false }
 jobs:
   refresh:
     if: >-
-      github.event.pull_request.user.login == 'renovate[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.head_ref == 'renovate/lol-html-source-refresh' &&
-      github.actor != 'github-actions[bot]'
+      !github.event.deleted &&
+      github.actor != 'github-actions[bot]' && github.actor != 'beepboop-by-kjanat[bot]'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     defaults: { run: { working-directory: research/htmlrewrite } }
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: kjanat/mise-action@v6
         with: { working_directory: research/htmlrewrite, cache: false }

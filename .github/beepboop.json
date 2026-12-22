@@ -41,7 +41,23 @@
         }
       },
       "packageTags": ["pkg:generic/go/statute.kjanat.dev"]
+    },
+    "maintenance": {
+      "versionScope": "none",
+      "workflows": {
+        "publish-lol-html": { "file": "publish-lol-html.yml", "mode": "dispatch", "ref": "master" }
+      }
     }
   },
+  "subscriptions": [
+    {
+      "id": "lol-html-generated",
+      "source": "kjanat/statute",
+      "event": "workflow_run",
+      "workflow": "renovate-lol-html.yml",
+      "stream": "maintenance",
+      "operation": "publish-lol-html"
+    }
+  ],
   "managers": ["go", "workflow"]
 }

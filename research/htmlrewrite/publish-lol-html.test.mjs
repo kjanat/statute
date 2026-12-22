@@ -48,17 +48,15 @@ function fixture() {
 		id: 42,
 		run_attempt: 1,
 		head_sha: head,
-		event: 'pull_request',
+		event: 'push',
 		conclusion: 'success',
 		path: '.github/workflows/renovate-lol-html.yml',
 		head_branch: pr.head.ref,
 		repository: { full_name: repository },
 		head_repository: { full_name: repository },
-		pull_requests: [{ number: 293 }],
 	};
 	const request = {
 		repository,
-		pull_request: 293,
 		head_sha: head,
 		version: targetVersion(),
 		changes: {
@@ -68,14 +66,17 @@ function fixture() {
 	};
 	const f = {
 		pr,
+		pulls: [pr],
 		run,
+		runs: [run],
+		queries: [],
 		request,
 		commits: [],
 		reads: [],
 		artifacts: [{ id: 12, name: 'lol-html-refresh-1', expired: false, size_in_bytes: 100 }],
 		context: {
 			repo: { owner: 'kjanat', repo: 'statute' },
-			payload: { workflow_run: { id: 42, run_attempt: 1 }, repository: { default_branch: 'master' } },
+			payload: { repository: { default_branch: 'master' } },
 		},
 		core: { info() {} },
 	};
@@ -83,14 +84,23 @@ function fixture() {
 		paginate: async () => f.artifacts,
 		rest: {
 			actions: {
-				getWorkflowRun: async () => ({ data: f.run }),
+				listWorkflowRuns: async query => {
+					f.queries.push(query);
+					return { data: { workflow_runs: f.runs } };
+				},
 				listWorkflowRunArtifacts() {},
 				downloadArtifact: async () => ({ data: zip(f.request) }),
 				createWorkflowDispatch: async () => {
 					throw new Error('Privileged workflow dispatch is forbidden');
 				},
 			},
-			pulls: { get: async () => ({ data: f.pr }) },
+			pulls: {
+				list: async query => {
+					f.queries.push(query);
+					return { data: f.pulls };
+				},
+				get: async () => ({ data: f.pr }),
+			},
 			repos: {
 				getContent: async ({ path, ref }) => {
 					f.reads.push({ path, ref });
@@ -101,6 +111,8 @@ function fixture() {
 				},
 			},
 		},
+	};
+	f.app = {
 		graphql: async (query, { input }) => {
 			f.commits.push(input);
 			return { createCommitOnBranch: { commit: { oid: 'b'.repeat(40) } } };
@@ -109,6 +121,15 @@ function fixture() {
 	return f;
 }
 
+test('a failed App commit never falls back to the read client', async () => {
+	const f = fixture();
+	f.app.graphql = async () => {
+		throw new Error('App denied');
+	};
+	await assert.rejects(publish(f), /App denied/);
+	assert.deepEqual(f.commits, []);
+});
+
 test('publisher preserves source changes, leases the head and never dispatches PR workflows', async () => {
 	const f = fixture();
 	await publish(f);
@@ -116,6 +137,21 @@ test('publisher preserves source changes, leases the head and never dispatches P
 	assert.equal(f.commits[0].expectedHeadOid, head);
 	assert.deepEqual(f.commits[0].fileChanges, f.request.changes);
 	assert.ok(f.reads.every(read => read.ref === head));
+	const [pulls, runs] = f.queries;
+	assert.equal(pulls.head, 'kjanat:renovate/lol-html-source-refresh');
+	assert.equal(pulls.base, 'master');
+	assert.equal(runs.workflow_id, 'renovate-lol-html.yml');
+	assert.equal(runs.event, 'push');
+	assert.equal(runs.head_sha, head);
+});
+
+test('only the newest generation of the PR head is published', async () => {
+	const f = fixture();
+	f.runs = [{ ...f.run, id: 41 }, { ...f.run, id: 43, conclusion: 'failure' }, f.run];
+	await assert.rejects(publish(f), /Ineligible/);
+	f.runs = [];
+	await assert.rejects(publish(f), /no LOL HTML generation run/);
+	assert.deepEqual(f.commits, []);
 });
 
 test('artifact code remains inert data in the privileged publisher', async t => {
@@ -143,15 +179,16 @@ test('ZIP paths, duplicate members, symlinks and oversized content are rejected 
 test('wrong run event, repository, workflow, attempt, status and branch fail closed', async () => {
 	for (
 		const mutate of [
-			f => f.run.event = 'push',
+			f => f.run.event = 'pull_request',
 			f => f.run.actor = { login: 'github-actions[bot]' },
+			f => f.run.actor = { login: 'beepboop-by-kjanat[bot]' },
 			f => f.run.head_repository.full_name = 'outsider/statute',
 			f => f.run.repository.full_name = 'outsider/statute',
 			f => f.run.path = '.github/workflows/ci.yml',
-			f => f.run.run_attempt = 2,
+			f => f.run.run_attempt = 0,
 			f => f.run.conclusion = 'failure',
 			f => f.run.head_branch = 'another-branch',
-			f => f.run.pull_requests = [],
+			f => f.run.head_sha = 'c'.repeat(40),
 		]
 	) {
 		const f = fixture();
@@ -161,18 +198,20 @@ test('wrong run event, repository, workflow, attempt, status and branch fail clo
 	}
 });
 
-test('foreign, closed and stale PRs fail before publication', async () => {
+test('missing, ambiguous, foreign, closed and retargeted PRs fail before publication', async () => {
 	for (
 		const mutate of [
 			f => f.pr.head.repo.full_name = 'outsider/statute',
 			f => f.pr.state = 'closed',
-			f => f.pr.head.sha = 'c'.repeat(40),
+			f => f.pulls.pop(),
+			f => f.pulls.push(f.pr),
+			f => f.pr.user.login = 'outsider',
 			f => f.pr.base.ref = 'other-base',
 		]
 	) {
 		const f = fixture();
 		mutate(f);
-		await assert.rejects(publish(f), /PR changed or is ineligible/);
+		await assert.rejects(publish(f), /Expected one open/);
 		assert.deepEqual(f.commits, []);
 	}
 });
@@ -197,7 +236,6 @@ test('request identity, paths, duplicates, metadata deletions and encoding are v
 	for (
 		const mutate of [
 			f => f.request.head_sha = 'c'.repeat(40),
-			f => f.request.pull_request = 294,
 			f => f.request.repository = 'outsider/statute',
 			f => f.request.version = 'bad',
 			f => f.request.changes.additions[0].path = '.github/workflows/ci.yml',
@@ -210,7 +248,7 @@ test('request identity, paths, duplicates, metadata deletions and encoding are v
 	) {
 		const f = fixture();
 		mutate(f);
-		assert.throws(() => validateRequest(f.request, f.run, f.pr, repository));
+		assert.throws(() => validateRequest(f.request, f.run, repository));
 	}
 });
 
@@ -232,9 +270,8 @@ test('version or checksum drift in valid artifact data prevents a commit', async
 
 test('a concurrent head change is rejected and a no-op makes no commit', async () => {
 	const f = fixture();
-	let reads = 0;
 	f.github.rest.pulls.get = async () => ({
-		data: ++reads === 1 ? f.pr : { ...f.pr, head: { ...f.pr.head, sha: 'c'.repeat(40) } },
+		data: { ...f.pr, head: { ...f.pr.head, sha: 'c'.repeat(40) } },
 	});
 	await assert.rejects(publish(f), /PR changed during artifact validation/);
 	assert.deepEqual(f.commits, []);

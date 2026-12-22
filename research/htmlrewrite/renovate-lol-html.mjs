@@ -4,10 +4,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkConsistency } from './check-lol-html.mjs';
 
+export const refreshBranch = 'renovate/lol-html-source-refresh';
+
 export function eligible(pr, repository) {
 	return pr?.state === 'open' && pr.user?.login === 'renovate[bot]'
 		&& pr.head?.repo?.full_name === repository && pr.base?.repo?.full_name === repository
-		&& pr.head.ref === 'renovate/lol-html-source-refresh';
+		&& pr.head.ref === refreshBranch;
 }
 
 export function allowedPath(path) {
@@ -40,18 +42,17 @@ export function collectChanges(root) {
 	}, { additions: [], deletions: [] });
 }
 
-export function createRequest(root, pr, repository) {
-	if (!eligible(pr, repository)) throw new Error('Only same-repository Renovate LOL HTML PRs can be refreshed');
+export function createRequest(root, headSha, repository) {
 	const version = checkConsistency(join(root, 'research/htmlrewrite/guest'));
-	return { repository, pull_request: pr.number, head_sha: pr.head.sha, version, changes: collectChanges(root) };
+	return { repository, head_sha: headSha, version, changes: collectChanges(root) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	try {
 		const output = process.argv[2];
 		if (!output) throw new Error('Usage: node renovate-lol-html.mjs OUTPUT_JSON');
-		const { pull_request: pr } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-		const request = createRequest(process.env.GITHUB_WORKSPACE, pr, process.env.GITHUB_REPOSITORY);
+		const { GITHUB_WORKSPACE, GITHUB_SHA, GITHUB_REPOSITORY } = process.env;
+		const request = createRequest(GITHUB_WORKSPACE, GITHUB_SHA, GITHUB_REPOSITORY);
 		mkdirSync(dirname(output), { recursive: true });
 		writeFileSync(output, JSON.stringify(request));
 	} catch (error) {

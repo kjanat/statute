@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { checkFiles } from './check-lol-html.mjs';
-import { allowedPath, eligible } from './renovate-lol-html.mjs';
+import { allowedPath, eligible, refreshBranch } from './renovate-lol-html.mjs';
 
 const MAX_BYTES = 8 << 20;
 const PREFIX = 'research/htmlrewrite/guest/';
@@ -26,9 +26,9 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:
 	return JSON.parse(json);
 }
 
-export function validateRequest(request, run, pr, repository) {
+export function validateRequest(request, run, repository) {
 	if (
-		request?.repository !== repository || request.pull_request !== pr.number || request.head_sha !== run.head_sha
+		request?.repository !== repository || request.head_sha !== run.head_sha
 		|| typeof request.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(request.version)
 	) throw new Error('Refresh request does not match the workflow run');
 	const changes = request.changes;
@@ -61,24 +61,36 @@ export function validateRequest(request, run, pr, repository) {
 	};
 }
 
-export default async function publish({ github, context, core }) {
+export default async function publish({ github, context, core, app }) {
 	const repository = `${context.repo.owner}/${context.repo.repo}`;
-	const event = context.payload.workflow_run;
-	const { data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: event.id });
+	const defaultBranch = context.payload.repository.default_branch;
+	const { data: pulls } = await github.rest.pulls.list({
+		...context.repo,
+		state: 'open',
+		head: `${context.repo.owner}:${refreshBranch}`,
+		base: defaultBranch,
+	});
+	const [pr, ...otherPulls] = pulls.filter(pull => eligible(pull, repository) && pull.base.ref === defaultBranch);
+	if (!pr || otherPulls.length) throw new Error('Expected one open Renovate LOL HTML PR');
+	const { data: { workflow_runs: runs } } = await github.rest.actions.listWorkflowRuns({
+		...context.repo,
+		workflow_id: 'renovate-lol-html.yml',
+		branch: refreshBranch,
+		event: 'push',
+		head_sha: pr.head.sha,
+	});
+	const [run] = runs.toSorted((left, right) => right.id - left.id);
+	if (!run) throw new Error('The PR head has no LOL HTML generation run');
 	if (
-		run.event !== 'pull_request' || run.conclusion !== 'success' || run.actor?.login === 'github-actions[bot]'
+		run.event !== 'push' || run.conclusion !== 'success' || run.actor?.login === 'github-actions[bot]'
+		|| run.actor?.login === 'beepboop-by-kjanat[bot]'
 		|| run.path !== '.github/workflows/renovate-lol-html.yml'
 		|| run.repository?.full_name !== repository || run.head_repository?.full_name !== repository
-		|| run.head_branch !== 'renovate/lol-html-source-refresh' || !Number.isSafeInteger(run.run_attempt)
-		|| run.run_attempt < 1 || run.run_attempt !== event.run_attempt || run.pull_requests?.length !== 1
+		|| run.head_branch !== refreshBranch || run.head_sha !== pr.head.sha || !Number.isSafeInteger(run.run_attempt)
+		|| run.run_attempt < 1
 	) {
 		throw new Error('Ineligible LOL HTML generation run');
 	}
-	const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: run.pull_requests[0].number });
-	if (
-		!eligible(pr, repository) || pr.head.sha !== run.head_sha
-		|| pr.base.ref !== context.payload.repository.default_branch
-	) throw new Error('PR changed or is ineligible for publication');
 	const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
 		...context.repo,
 		run_id: run.id,
@@ -93,7 +105,7 @@ export default async function publish({ github, context, core }) {
 		archive_format: 'zip',
 	});
 	const request = readArtifact(Buffer.from(archive));
-	const changes = validateRequest(request, run, pr, repository);
+	const changes = validateRequest(request, run, repository);
 	if (changes.additions.length + changes.deletions.length === 0) {
 		core.info('LOL HTML source is already refreshed');
 		return;
@@ -120,7 +132,7 @@ export default async function publish({ github, context, core }) {
 	if (!eligible(current, repository) || current.head.sha !== run.head_sha || current.base.ref !== pr.base.ref) {
 		throw new Error('PR changed during artifact validation');
 	}
-	const result = await github.graphql(
+	const result = await app.graphql(
 		`mutation($input: CreateCommitOnBranchInput!) {
 		createCommitOnBranch(input: $input) { commit { oid } }
 	}`,
@@ -133,7 +145,5 @@ export default async function publish({ github, context, core }) {
 			},
 		},
 	);
-	core.info(
-		`Published LOL HTML ${request.version}: ${result.createCommitOnBranch.commit.oid}. Approve the generated commit's PR workflows in GitHub to run CI.`,
-	);
+	core.info(`Published LOL HTML ${request.version}: ${result.createCommitOnBranch.commit.oid}`);
 }

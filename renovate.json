@@ -17,7 +17,10 @@
 	"prConcurrentLimit": 5,
 	"prHourlyLimit": 2,
 	"rebaseWhen": "conflicted",
-	"gitIgnoredAuthors": ["/^41898282\\+github-actions\\[bot\\]@users\\.noreply\\.github\\.com$/"],
+	"gitIgnoredAuthors": [
+		"/^41898282\\+github-actions\\[bot\\]@users\\.noreply\\.github\\.com$/",
+		"345459130+beepboop-by-kjanat[bot]@users.noreply.github.com"
+	],
 	"postUpdateOptions": ["gomodTidyAll"],
 	"labels": ["dependencies"],
 	"ignorePaths": [
@@ -72,7 +75,7 @@
 			"automerge": false,
 			"groupName": "LOL HTML source refresh",
 			"prBodyNotes": [
-				"The LOL HTML workflows generate and publish the patched source, both pins, lockfile and provenance on this branch. After publication, approve GitHub's queued PR workflows to run CI. Patch conflicts require a manual port; see research/htmlrewrite/guest/vendor/README.md."
+				"The LOL HTML workflows generate and publish the patched source, both pins, lockfile and provenance on this branch. The Beepboop commit triggers PR checks. Patch conflicts require a manual port; see research/htmlrewrite/guest/vendor/README.md."
 			]
 		},
 		{
