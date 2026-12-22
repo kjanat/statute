@@ -105,11 +105,8 @@ the patch applies cleanly. Upstream characterization may need updating if the
 release fixes the original bug; retain Statute's ownership regressions. Remove
 the local delta only when upstream satisfies those same regressions.
 
-Beepboop requires an owner-started publisher because the generation run
-belongs to Renovate. The owner should maintain the two-hour cron schedule
-on `master` or run **Publish LOL HTML source** manually on `master` within
-the artifact's one-day lifetime. The App commit triggers normal PR checks
-and skips another source refresh. The required `test` job checks consistency.
+The App commit triggers normal PR checks and skips another source refresh.
+The required `test` job checks consistency.
 
 The reproduction and patch have been [submitted to upstream's existing issue](https://github.com/cloudflare/lol-html/issues/110#issuecomment-6027575856).
 The matcher-context hook is an additional downstream extension; the linked

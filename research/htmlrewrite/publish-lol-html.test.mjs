@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { targetVersion } from './check-lol-html.mjs';
-import publish, { findGeneration, readArtifact, validateRequest } from './publish-lol-html.mjs';
+import publish, { readArtifact, validateRequest } from './publish-lol-html.mjs';
 
 const repository = 'kjanat/statute';
 const guest = join(dirname(fileURLToPath(import.meta.url)), 'guest');
@@ -75,9 +75,8 @@ function fixture() {
 		artifacts: [{ id: 12, name: 'lol-html-refresh-1', expired: false, size_in_bytes: 100 }],
 		context: {
 			repo: { owner: 'kjanat', repo: 'statute' },
-			payload: { repository: { default_branch: 'master' } },
+			payload: { workflow_run: { id: 42, run_attempt: 1 }, repository: { default_branch: 'master' } },
 		},
-		generation: { id: 42, run_attempt: 1 },
 		core: { info() {} },
 	};
 	f.github = {
@@ -111,25 +110,6 @@ function fixture() {
 	};
 	return f;
 }
-
-test('only the latest successful generation for the open Renovate head can request a token', async () => {
-	const f = fixture();
-	f.github.rest.pulls.list = async () => ({ data: [f.pr] });
-	f.github.rest.actions.listWorkflowRuns = async options => {
-		assert.equal(options.head_sha, head);
-		assert.equal(options.workflow_id, 'renovate-lol-html.yml');
-		assert.equal(options.event, 'pull_request');
-		return { data: { workflow_runs: [f.run] } };
-	};
-	assert.deepEqual(await findGeneration(f), f.generation);
-	f.run.conclusion = 'failure';
-	assert.equal(await findGeneration(f), null);
-	f.run.conclusion = 'success';
-	f.run.actor = { login: 'beepboop-by-kjanat[bot]' };
-	assert.equal(await findGeneration(f), null);
-	f.github.rest.pulls.list = async () => ({ data: [] });
-	assert.equal(await findGeneration(f), null);
-});
 
 test('a failed App commit never falls back to the read client', async () => {
 	const f = fixture();

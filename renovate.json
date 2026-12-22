@@ -75,7 +75,7 @@
 			"automerge": false,
 			"groupName": "LOL HTML source refresh",
 			"prBodyNotes": [
-				"The LOL HTML workflows generate and publish the patched source, both pins, lockfile and provenance on this branch. The publisher checks every two hours and its Beepboop commit triggers PR checks. Patch conflicts require a manual port; see research/htmlrewrite/guest/vendor/README.md."
+				"The LOL HTML workflows generate and publish the patched source, both pins, lockfile and provenance on this branch. The Beepboop commit triggers PR checks. Patch conflicts require a manual port; see research/htmlrewrite/guest/vendor/README.md."
 			]
 		},
 		{

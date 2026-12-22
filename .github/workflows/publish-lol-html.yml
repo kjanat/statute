@@ -1,13 +1,19 @@
 name: Publish LOL HTML source
 on:
-  # Beepboop requires an owner-started run. workflow_run inherits Renovate's identity.
-  schedule: [{ cron: "23 */2 * * *" }]
-  workflow_dispatch:
-permissions: {}
+  workflow_run:
+    workflows: [Generate LOL HTML source]
+    types: [completed]
+    branches: [renovate/lol-html-source-refresh]
+permissions: { contents: read }
 concurrency: { group: lol-html-publish, cancel-in-progress: false }
 jobs:
   publish:
-    if: github.repository == 'kjanat/statute' && github.ref == 'refs/heads/master' && github.actor == github.repository_owner
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.actor.login != 'github-actions[bot]' &&
+      github.event.workflow_run.actor.login != 'beepboop-by-kjanat[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions: { contents: read, actions: read, pull-requests: read, id-token: write }
@@ -17,24 +23,13 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Find a successful generation for the current PR head
-        id: generation
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const { pathToFileURL } = require('node:url');
-            const { findGeneration } = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/research/htmlrewrite/publish-lol-html.mjs`).href);
-            return await findGeneration({ github, context });
       - uses: kjanat/beepboop/actions/token@v1
-        if: steps.generation.outputs.result != 'null'
         id: app
         with: { permission-contents: write }
       - name: Validate artifact and publish with a head lease
-        if: steps.generation.outputs.result != 'null'
         uses: actions/github-script@v9
         env:
           APP_TOKEN: ${{ steps.app.outputs.token }}
-          GENERATION: ${{ steps.generation.outputs.result }}
         with:
           script: |
             const { pathToFileURL } = require('node:url');
@@ -42,4 +37,4 @@ jobs:
             if (!process.env.APP_TOKEN) throw new Error('Missing Beepboop token');
             const app = getOctokit(process.env.APP_TOKEN);
             delete process.env.APP_TOKEN;
-            await publish({ github, context, core, app, generation: JSON.parse(process.env.GENERATION) });
+            await publish({ github, context, core, app });

@@ -61,37 +61,17 @@ export function validateRequest(request, run, pr, repository) {
 	};
 }
 
-export async function findGeneration({ github, context }) {
-	const branch = 'renovate/lol-html-source-refresh';
-	const { data: prs } = await github.rest.pulls.list({
-		...context.repo,
-		head: `${context.repo.owner}:${branch}`,
-		base: context.payload.repository.default_branch,
-		state: 'open',
-	});
-	if (prs.length !== 1 || !eligible(prs[0], `${context.repo.owner}/${context.repo.repo}`)) return null;
-	const { data: { workflow_runs: [run] } } = await github.rest.actions.listWorkflowRuns({
-		...context.repo,
-		workflow_id: 'renovate-lol-html.yml',
-		event: 'pull_request',
-		branch,
-		head_sha: prs[0].head.sha,
-		per_page: 1,
-	});
-	if (run?.conclusion !== 'success' || run.actor?.login === 'beepboop-by-kjanat[bot]') return null;
-	return { id: run.id, run_attempt: run.run_attempt };
-}
-
-export default async function publish({ github, context, core, app, generation }) {
+export default async function publish({ github, context, core, app }) {
 	const repository = `${context.repo.owner}/${context.repo.repo}`;
-	const { data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: generation.id });
+	const event = context.payload.workflow_run;
+	const { data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: event.id });
 	if (
 		run.event !== 'pull_request' || run.conclusion !== 'success' || run.actor?.login === 'github-actions[bot]'
 		|| run.actor?.login === 'beepboop-by-kjanat[bot]'
 		|| run.path !== '.github/workflows/renovate-lol-html.yml'
 		|| run.repository?.full_name !== repository || run.head_repository?.full_name !== repository
 		|| run.head_branch !== 'renovate/lol-html-source-refresh' || !Number.isSafeInteger(run.run_attempt)
-		|| run.run_attempt < 1 || run.run_attempt !== generation.run_attempt || run.pull_requests?.length !== 1
+		|| run.run_attempt < 1 || run.run_attempt !== event.run_attempt || run.pull_requests?.length !== 1
 	) {
 		throw new Error('Ineligible LOL HTML generation run');
 	}
