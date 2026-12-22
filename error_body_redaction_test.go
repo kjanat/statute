@@ -441,3 +441,31 @@ func TestRedactErrorBody_UpgradeKeepsConnection(t *testing.T) {
 		t.Fatalf("got %q, %v", echoed, err)
 	}
 }
+
+func TestRedactErrorBody_HeadOmitsLengthOfWrittenBody(t *testing.T) {
+	t.Parallel()
+	for name, body := range map[string]string{"matching": rateLimitError, "unmatched": "missing"} {
+		for _, h2 := range []bool{false, true} {
+			t.Run(name+"/h2="+strconv.FormatBool(h2), func(t *testing.T) {
+				t.Parallel()
+				front := httptest.NewUnstartedServer(redactErrorBodyHandler(mustResolveMW(t, addressRedaction()), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("ETag", `"original"`)
+					http.Error(w, body, http.StatusForbidden)
+				})))
+				front.EnableHTTP2 = h2
+				front.StartTLS()
+				t.Cleanup(front.Close)
+				res, err := front.Client().Head(front.URL)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer res.Body.Close()
+				if res.StatusCode != http.StatusForbidden || res.ContentLength != -1 {
+					t.Fatalf("got %d length %d", res.StatusCode, res.ContentLength)
+				}
+				assertNoHeader(t, res.Header, "Content-Length")
+				assertNoHeader(t, res.Header, "ETag")
+			})
+		}
+	}
+}

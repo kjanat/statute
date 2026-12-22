@@ -173,33 +173,35 @@ func (w *errorBodyWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter
 
 func (w *errorBodyWriter) replayRedacted(method string, redactor *errorBodyRedactor) {
 	header := w.Header()
+	if method == http.MethodHead {
+		// net/http derives Content-Length from body bytes written during HEAD.
+		stripErrorBodyMetadata(header)
+		w.ResponseWriter.WriteHeader(w.body.status)
+		return
+	}
 	original := w.body.body.Bytes()
-	matched := redactor.pattern.Match(original)
-	var redacted []byte
-	if matched {
-		var reserved int64
-		var failureStatus int
-		redacted, reserved, failureStatus = redactor.redact(original, w.body.maxBodyBytes, w.body.budget)
-		defer w.body.budget.release(reserved)
-		if failureStatus != 0 {
-			refuseErrorBody(w.ResponseWriter, failureStatus)
-			return
-		}
-	}
-	if matched || method == http.MethodHead {
-		stripResponseTrailers(header)
-		for _, name := range []string{headerContentLength, headerETag, headerContentMD5, headerDigest, headerContentDigest, headerReprDigest} {
-			deleteHeaderFold(header, name)
-		}
-	}
-	w.body.header = header.Clone()
-	if !matched {
+	if !redactor.pattern.Match(original) {
+		w.body.header = header.Clone()
 		w.body.replay(w.ResponseWriter)
 		return
 	}
+	redacted, reserved, failureStatus := redactor.redact(original, w.body.maxBodyBytes, w.body.budget)
+	defer w.body.budget.release(reserved)
+	if failureStatus != 0 {
+		refuseErrorBody(w.ResponseWriter, failureStatus)
+		return
+	}
+	stripErrorBodyMetadata(header)
 	header.Set(headerContentLength, strconv.Itoa(len(redacted)))
 	w.ResponseWriter.WriteHeader(w.body.status)
 	_, _ = w.ResponseWriter.Write(redacted)
+}
+
+func stripErrorBodyMetadata(header http.Header) {
+	stripResponseTrailers(header)
+	for _, name := range []string{headerContentLength, headerETag, headerContentMD5, headerDigest, headerContentDigest, headerReprDigest} {
+		deleteHeaderFold(header, name)
+	}
 }
 
 // errorBodyRedactor knows the exact expansion size of its replacement, so the
