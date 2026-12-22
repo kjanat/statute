@@ -5,9 +5,11 @@ import (
 	"compress/gzip"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -467,5 +469,33 @@ func TestRedactErrorBody_HeadOmitsLengthOfWrittenBody(t *testing.T) {
 				assertNoHeader(t, res.Header, "ETag")
 			})
 		}
+	}
+}
+
+func TestRedactErrorBody_HeadInsideETagMatchesRedactedGet(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		body   string
+		length int64
+	}{
+		"matching":  {rateLimitError, int64(len(strings.Replace(rateLimitError, "203.0.113.7", "this proxy", 1)))},
+		"unmatched": {"missing", int64(len("missing"))},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			front := httptest.NewServer(chain(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Date", "Tue, 22 Dec 2026 12:00:00 GMT")
+				w.Header().Set("ETag", `"original"`)
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = io.WriteString(w, tc.body)
+			}), ETag(), addressRedaction()))
+			t.Cleanup(front.Close)
+			get, _ := fetchRedacted(t, http.MethodGet, front.URL)
+			head, _ := fetchRedacted(t, http.MethodHead, front.URL)
+			if get.ContentLength != tc.length || head.StatusCode != get.StatusCode || !maps.EqualFunc(head.Header, get.Header, slices.Equal) {
+				t.Fatalf("HEAD %d %v, GET %d %v", head.StatusCode, head.Header, get.StatusCode, get.Header)
+			}
+		})
 	}
 }
