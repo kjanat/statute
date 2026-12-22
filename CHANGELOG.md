@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-22
+
 ### Fixed
 
 - Forward empty HTTP/2 requests without `Transfer-Encoding: chunked`. Upstreams that reject body framing on GET or HEAD, such as the GitHub API, returned 400. HTTP/3 requests keep streaming framing because their trailers can arrive undeclared.
@@ -617,7 +619,8 @@ HTML rewriting remains a separate, opt-in research module. This release does not
 - Two-layer architecture: surface API (`statute.kjanat.dev`) and resolved schema (`statute.kjanat.dev/resolved`).
 - `statute.Resolve(cfg)` and `statute.Export(cfg, w)` for tooling. `statute.Main(cfg)` CLI wrapper with `-validate` and `-export` flags.
 
-[Unreleased]: https://github.com/kjanat/statute/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/kjanat/statute/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/kjanat/statute/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/kjanat/statute/compare/v0.13.3...v0.14.0
 [0.13.3]: https://github.com/kjanat/statute/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/kjanat/statute/compare/v0.13.1...v0.13.2
