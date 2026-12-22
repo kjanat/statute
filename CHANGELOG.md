@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Forward empty HTTP/2 requests without `Transfer-Encoding: chunked`. Upstreams that reject body framing on GET or HEAD, such as the GitHub API, returned 400. HTTP/3 requests keep streaming framing because their trailers can arrive undeclared.
+
 ## [0.14.0] - 2026-12-22
 
 ### Added

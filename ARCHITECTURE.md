@@ -475,7 +475,9 @@ the previous body's trailers. ETag's representation clone shares the live map.
 Immutable declaration snapshots remain safe for late Timeout producers.
 
 Native proxy construction owns private outgoing framing: managed bodies that
-can carry trailers use streaming framing, including empty HTTP/2 and HTTP/3 bodies.
+can carry trailers use streaming framing, including empty HTTP/3 bodies and empty
+HTTP/2 bodies with declared trailers. Listener ingress gives other empty HTTP/2
+requests `http.NoBody`.
 This avoids proxy body elision and transport lookahead before headers. The
 native transport restores the body-associated live map after deep request
 clones, independently of Retry leases. HTTP/1 uses chunked framing; HTTP/2
