@@ -9,6 +9,7 @@
         "kind": "tags",
         "prefix": "v"
       },
+      "versionFiles": [{ "path": "CHANGELOG.md", "format": "keep-a-changelog" }],
       "workflows": {
         "observe-release": {
           "file": "release.yml",
