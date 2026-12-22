@@ -6,6 +6,7 @@ package statute
 const (
 	headerForwardedLower  = "forwarded"
 	headerContentLength   = "Content-Length"
+	headerETag            = "ETag"
 	headerContentEncoding = "Content-Encoding"
 	headerContentRange    = "Content-Range"
 	headerAcceptRanges    = "Accept-Ranges"

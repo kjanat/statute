@@ -22,7 +22,7 @@ var requestIDForbiddenOutputHeaders = map[string][]string{
 		"Accept", "Accept-Encoding", "Accept-Language", "Accept-Charset", headerAcceptRanges, "Range",
 		"Content-MD5", "Digest", "Content-Digest", "Repr-Digest", "Want-Digest", "Want-Content-Digest", "Want-Repr-Digest",
 	},
-	"validators": {"ETag", "Last-Modified", "If-Match", "If-None-Match", "If-Modified-Since", "If-Unmodified-Since", "If-Range"},
+	"validators": {headerETag, "Last-Modified", "If-Match", "If-None-Match", "If-Modified-Since", "If-Unmodified-Since", "If-Range"},
 	"caching":    {"Cache-Control", "Vary", "Expires", "Age", "Date", "Pragma", "Warning", "CDN-Cache-Control", "Surrogate-Control"},
 	"state and security": {
 		"Set-Cookie", "Set-Cookie2", "Location", "Refresh", "Retry-After", "Strict-Transport-Security",

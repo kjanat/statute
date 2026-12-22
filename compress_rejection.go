@@ -36,7 +36,7 @@ func stripUnacceptableRepresentation(h http.Header) headerNameSet {
 			delete(h, name)
 		}
 	}
-	for _, name := range []string{"Content-Type", "Content-Length", "Content-Encoding", "Content-Language", "Content-Location", "Content-Disposition", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified", headerContentMD5, headerDigest, headerContentDigest, headerReprDigest, headerTransferEncoding, headerTrailer} {
+	for _, name := range []string{"Content-Type", headerContentLength, "Content-Encoding", "Content-Language", "Content-Location", "Content-Disposition", "Content-Range", "Accept-Ranges", headerETag, "Last-Modified", headerContentMD5, headerDigest, headerContentDigest, headerReprDigest, headerTransferEncoding, headerTrailer} {
 		deleteHeaderFold(h, name)
 	}
 	h.Set("Content-Length", "0")

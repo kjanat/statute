@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Add `RedactErrorBody(pattern, replacement)`. It replaces every regular-expression match in 4xx and 5xx response bodies and streams other responses unchanged. Use it to hide addresses or internal names that an upstream puts in its error messages. See [error-body redaction](docs/production.md#error-body-redaction).
+
 ## [0.13.3] - 2026-12-12
 
 ### Changed

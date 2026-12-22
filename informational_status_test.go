@@ -30,6 +30,7 @@ func TestMultiplexedInformational101FinalStatus(t *testing.T) {
 			{"etag", "", []Middleware{ETag()}},
 			{"cache", "", []Middleware{Cache("1m")}},
 			{"compress", "", []Middleware{Compress(Gzip)}},
+			{"redact error body", "", []Middleware{RedactErrorBody("secret", "hidden")}},
 			{"encode gzip", "gzip", []Middleware{EncodeResponse(EncodingPolicy{Encodings: []string{"gzip"}})}},
 			{"encode br", "br", []Middleware{EncodeResponse(EncodingPolicy{Encodings: []string{"br"}})}},
 			{"encode zstd", "zstd", []Middleware{EncodeResponse(EncodingPolicy{Encodings: []string{"zstd"}})}},

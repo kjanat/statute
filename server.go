@@ -1491,6 +1491,7 @@ var middlewareBuilders = map[resolved.MiddlewareType]func(resolved.Middleware, h
 	resolved.MWPrefixPath:         requestPathHandler,
 	resolved.MWEncodeResponse:     encodeResponseHandler,
 	resolved.MWBufferBodies:       bufferBodiesHandler,
+	resolved.MWRedactErrorBody:    redactErrorBodyHandler,
 	// The header operations and the path rewrites are deliberately absent:
 	// withHeaderMiddleware and withPathRewrite hoist them out of the chain so
 	// a retry cannot apply them per attempt. They fall through
