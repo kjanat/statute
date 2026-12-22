@@ -554,10 +554,14 @@ type Middleware struct {
 	// RequestBufferBudgetBytes is Retry's separate request-body allocation budget.
 	RequestBufferBudgetBytes int64
 
-	// ETag, Retry, Timeout and Cache: finite body bytes retained per render/attempt.
+	// ETag, Retry, Timeout, Cache and RedactErrorBody: finite body bytes retained per render/attempt.
 	// Cache's aggregate budget also includes accounted metadata and scratch.
 	MaxResponseBodyBytes      int64
 	ResponseBufferBudgetBytes int64
+
+	// RedactErrorBody
+	ErrorBodyPattern     string `json:",omitempty"`
+	ErrorBodyReplacement string `json:",omitempty"`
 
 	// Cache
 	CacheTTL        time.Duration
@@ -668,6 +672,7 @@ const (
 	MWEncodeResponse
 	MWBufferBodies
 	MWOnListeners
+	MWRedactErrorBody
 )
 
 // IPSelection describes an explicit request address source.

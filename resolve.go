@@ -1658,7 +1658,7 @@ func resolveSecurityHeadersMW(m *securityHeadersMW) (resolved.Middleware, error)
 // work into a startup error.
 var unsettableRequestHeaders = map[string]string{
 	"Host":              "Go keeps the request authority in Request.Host",
-	"Content-Length":    "Go frames the body from Request.ContentLength",
+	headerContentLength: "Go frames the body from Request.ContentLength",
 	"Transfer-Encoding": "Go frames the body from Request.TransferEncoding",
 	"Trailer":           "Go writes the trailer names from Request.Trailer",
 }

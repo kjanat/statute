@@ -553,6 +553,15 @@ transports that return before closing request bodies. Close/Read overlap,
 GetBody replacement and duplicate Close prove final-owner retirement. Export,
 fallback and Docker generation tests prove route scope and configuration parity.
 
+### Error-body redaction
+
+RedactErrorBody is an ordinary route wrapper at its declared position. It holds back
+4xx and 5xx responses in its own bounded response-buffer budget and passes every
+other response and protocol upgrade through. It fails closed: an oversized or
+encoded error body becomes an empty 502, and an exhausted budget becomes an empty
+503. The inner request carries no Accept-Encoding; the caller's request is
+unchanged. Cache stores only 2xx responses, so no redacted body reaches a cache.
+
 ### Traefik-compatible body buffering
 
 Each compiled `BufferBodies` instance owns its admission slots: 128 by default,
