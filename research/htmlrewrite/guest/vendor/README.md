@@ -62,16 +62,20 @@ Renovate lists new LOL HTML releases in the Dependency Dashboard for approval.
 It ignores the copied source's manifests. Once approved, Renovate updates the
 registry pin and `Generate LOL HTML source` prepares the patched source, both
 pins, lockfile and provenance without write permissions or referenced secrets.
-It uploads a short-lived JSON artifact. `Publish LOL HTML source` runs separately
-from a pinned default-branch revision, validates that artifact as data, and
-publishes one signed GitHub commit. It never checks out or runs PR code and has
+It uploads a short-lived JSON artifact. When that run succeeds, Beepboop dispatches
+`Publish LOL HTML source` on the default branch through the `lol-html-generated`
+subscription in `.github/beepboop.json`. The publisher selects the newest
+generation of the open PR's head, validates its artifact as data, and publishes
+one signed GitHub commit. The owner can also dispatch the publisher by hand to
+retry a publication. It never checks out or runs PR code and has
 no permission to dispatch workflows. The repository token is read-only.
 Only the commit uses a Beepboop App token with contents write access.
 
-The refresh workflow accepts only the same repository's Renovate PR on
-`renovate/lol-html-source-refresh`. It rejects unrelated generated paths and
-publishes only if the inspected branch head is still current. Renovate ignores
-the refresh bot's author when deciding whether it can maintain the branch.
+The refresh workflow runs on pushes to `renovate/lol-html-source-refresh`. The
+publisher accepts only the same repository's Renovate PR from that branch,
+rejects unrelated generated paths, and publishes only if the inspected branch
+head is still current. Renovate ignores the refresh bot's author when deciding
+whether it can maintain the branch.
 
 `make check-lol-html` checks the two pins, the vendored package version, both
 locked packages, and the provenance version/checksum without Cargo or network
