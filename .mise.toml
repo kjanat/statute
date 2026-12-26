@@ -7,37 +7,24 @@ monorepo_root = true
 config_roots = ["research/htmlrewrite"]
 
 [tools]  # tombi: format.rules.table-keys-order = "ascending"
-go   = "1.27"
-node = "26"
-npm  = "12"
+binaryen      = { version = "134.a", filter_bins = ["wasm-opt"] }
+go            = "1.27"
+golangci-lint = { version = "2.16.0", depends = ["go"] }
+kprint        = "latest"
+node          = "26"
+npm           = "12"
+rshellcheck   = "latest"
+runner-run    = "latest"
+tombi         = "latest"
+typescript    = "7"
 
-[tools."aqua:tombi-toml/tombi"]
-version = "latest"
-
-[tools."github:WebAssembly/binaryen"]
-version        = "134.a"
-version_prefix = "version_"
-filter_bins    = ["wasm-opt"]
-
-[tools."github:kjanat/kprint"]
-prerelease          = true
-version             = "latest"
-minimum_release_age = "0s"
-depends             = ["go"]
-
-[tools."github:kjanat/runner"]
-version = "latest"
-
-[tools."github:kjanat/shellcheck-rs"]
-matching_regex = '^rshellcheck-.*-(aarch64|armv7|i686|x86_64)-.*\.(tar\.gz|zip)$'
-version        = "latest"
-
-[tools."github:microsoft/TypeScript"]
-version = "7.0.2"
-
-[tools."golangci-lint"]
-version = "2.16.0"
-depends = ["go"]
+[tool_alias]  # tombi: format.rules.table-keys-order = "ascending"
+binaryen    = "github:WebAssembly/binaryen[version_prefix=version_]"
+kprint      = "github:kjanat/kprint"
+rshellcheck = 'github:kjanat/shellcheck-rs[version_prefix=rshellcheck-v,matching_regex=^rshellcheck-.*-(aarch64|armv7|i686|x86_64)-.*\.(tar\.gz|zip)$]'
+runner-run  = "github:kjanat/runner"
+tombi       = "aqua:tombi-toml/tombi"
+typescript  = 'github:Microsoft/TypeScript[version_regex=^v\d+.*]'
 
 [settings]  # tombi: format.rules.table-keys-order = "ascending"
 experimental                        = true
@@ -57,7 +44,7 @@ run  = "npm ci --no-audit --no-fund"
 actionlint = {
   command = "npx",
   args    = [
-    "-y",
+    "-qyf",
     "--allow-remote=all",
     "https://pkg.pr.new/@kjanat/actionlint@master",
     "check",
