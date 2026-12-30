@@ -31,15 +31,6 @@
 		"research/htmlrewrite/guest/vendor/**",
 		"e2e/compose.yml"
 	],
-	"osvVulnerabilityAlerts": true,
-	"vulnerabilityAlerts": {
-		"enabled": true,
-		"labels": ["dependencies", "security"],
-		"automerge": false,
-		"schedule": ["at any time"],
-		"prCreation": "immediate",
-		"minimumReleaseAge": null
-	},
 	"lockFileMaintenance": {
 		"enabled": true,
 		"automerge": false,
